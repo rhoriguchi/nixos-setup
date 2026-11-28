@@ -279,6 +279,7 @@
           "todo-tree.regex.regexCaseSensitive" = false;
           "todo-tree.tree.expanded" = true;
           "todo-tree.tree.showCountsInTree" = true;
+          "update.showReleaseNotes" = false;
           "window.autoDetectColorScheme" = true;
           "window.newWindowDimensions" = "maximized";
           "window.openFoldersInNewWindow" = "on";
