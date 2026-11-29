@@ -840,6 +840,7 @@
         ],
         "ollama": "ollama",
         "ollama-exporter": "ollama-exporter",
+        "prowlarr": "prowlarr",
         "superfile": "superfile"
       },
       "locked": {
@@ -1194,6 +1195,23 @@
       "original": {
         "owner": "cachix",
         "repo": "git-hooks.nix",
+        "type": "github"
+      }
+    },
+    "prowlarr": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795986359,
+        "narHash": "sha256-P3z/sNsHXnFkI9Il2HDZx0L1GmFmZrS466vCuHo/lUM=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c3c5f916f55497157ab28cbbe12957ce0a8844de",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/595233/head",
+        "repo": "nixpkgs",
         "type": "github"
       }
     },

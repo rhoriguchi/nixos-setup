@@ -34,6 +34,11 @@
       flake = false;
     };
 
+    prowlarr = {
+      url = "github:NixOS/nixpkgs/pull/595233/head";
+      flake = false;
+    };
+
     superfile = {
       url = "github:NixOS/nixpkgs/pull/591404/head";
       flake = false;
@@ -73,6 +78,9 @@
           ollama-exporter =
             prev.callPackage (import "${inputs.ollama-exporter}/pkgs/by-name/ol/ollama-exporter/package.nix")
               { };
+
+          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=595233
+          prowlarr = prev.callPackage (import "${inputs.prowlarr}/pkgs/by-name/pr/prowlarr/package.nix") { };
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=591404
           superfile =
