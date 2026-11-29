@@ -744,6 +744,10 @@ in
                 name = "Loki";
                 url = "http://127.0.0.1:${toString config.services.loki.configuration.server.http_listen_port}/metrics";
               }
+              ++ lib.optional config.services.prometheus.exporters.ollama.enable {
+                name = "Ollama";
+                url = "http://127.0.0.1:${toString config.services.prometheus.exporters.ollama.port}/metrics";
+              }
               ++ lib.optional config.services.prometheus.exporters.pihole.enable {
                 name = "Pi-hole";
                 url = "http://127.0.0.1:${toString config.services.prometheus.exporters.pihole.port}/metrics";

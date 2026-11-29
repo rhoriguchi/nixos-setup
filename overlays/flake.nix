@@ -24,6 +24,11 @@
       flake = false;
     };
 
+    ollama-exporter = {
+      url = "github:NixOS/nixpkgs/pull/595163/head";
+      flake = false;
+    };
+
     superfile = {
       url = "github:NixOS/nixpkgs/pull/591404/head";
       flake = false;
@@ -53,6 +58,11 @@
           ollama-cuda = prev.callPackage (import "${inputs.ollama}/pkgs/by-name/ol/ollama/package.nix") {
             acceleration = "cuda";
           };
+
+          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=595163
+          ollama-exporter =
+            prev.callPackage (import "${inputs.ollama-exporter}/pkgs/by-name/ol/ollama-exporter/package.nix")
+              { };
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=591404
           superfile =

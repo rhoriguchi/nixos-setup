@@ -1456,13 +1456,13 @@
       },
       "id": 19,
       "panels": [],
-      "title": "Ollama (no metrics endpoint; derived from its access log)",
+      "title": "Ollama (via exporter proxy; evictions and errors from its log)",
       "type": "row"
     },
     {
       "datasource": {
-        "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
       },
       "fieldConfig": {
         "defaults": {
@@ -1504,6 +1504,7 @@
             }
           },
           "mappings": [],
+          "decimals": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1519,7 +1520,7 @@
       },
       "gridPos": {
         "h": 7,
-        "w": 12,
+        "w": 8,
         "x": 0,
         "y": 29
       },
@@ -1541,23 +1542,24 @@
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
           },
           "editorMode": "code",
-          "expr": "sum by (path) (count_over_time({unit=\"ollama.service\"} |= \"[GIN]\" | regexp `\\|\\s+(?P<status>\\d+)\\s+\\|\\s+(?P<dur>\\S+)\\s+\\|\\s+(?P<ip>\\S+)\\s+\\|\\s+(?P<method>\\w+)\\s+\"(?P<path>[^\"]+)\"` | path=~\"/api/chat|/api/generate|/v1/.+\" [$__interval]))",
-          "legendFormat": "{{path}}",
-          "queryType": "range",
-          "refId": "A"
+          "expr": "sum by (model) (avg_over_time(netdata_prometheus_Ollama_ollama_requests_total_requests_persec_average[$__interval])) * $__interval_ms / 1000",
+          "legendFormat": "{{model}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
         }
       ],
-      "title": "Requests by endpoint",
+      "title": "Requests by model",
       "type": "timeseries"
     },
     {
       "datasource": {
-        "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
       },
       "fieldConfig": {
         "defaults": {
@@ -1614,8 +1616,8 @@
       },
       "gridPos": {
         "h": 7,
-        "w": 12,
-        "x": 12,
+        "w": 8,
+        "x": 8,
         "y": 29
       },
       "id": 21,
@@ -1636,17 +1638,439 @@
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
           },
           "editorMode": "code",
-          "expr": "avg by (path) (avg_over_time({unit=\"ollama.service\"} |= \"[GIN]\" | regexp `\\|\\s+(?P<status>\\d+)\\s+\\|\\s+(?P<dur>\\S+)\\s+\\|\\s+(?P<ip>\\S+)\\s+\\|\\s+(?P<method>\\w+)\\s+\"(?P<path>[^\"]+)\"` | path=~\"/api/chat|/api/generate|/v1/.+\" | unwrap duration_seconds(dur) [$__interval]))",
-          "legendFormat": "{{path}}",
-          "queryType": "range",
-          "refId": "A"
+          "expr": "sum by (model) (sum_over_time(netdata_prometheus_Ollama_ollama_response_seconds_sum_seconds_average[$__interval])) / sum by (model) (sum_over_time(netdata_prometheus_Ollama_ollama_response_seconds_count_events_persec_average[$__interval]))",
+          "legendFormat": "{{model}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
         }
       ],
       "title": "Average request duration",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 29
+      },
+      "id": 40,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model) (netdata_prometheus_Ollama_ollama_inflight_requests_requests_average)",
+          "legendFormat": "{{model}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "title": "In-flight requests",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "suffix: tok/s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 36
+      },
+      "id": 41,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "sum(netdata_prometheus_Ollama_ollama_tokens_processed_total_processed_persec_average)",
+          "legendFormat": "prompt",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "sum(netdata_prometheus_Ollama_ollama_tokens_generated_total_generated_persec_average)",
+          "legendFormat": "generated",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "title": "Tokens",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "suffix: tok/s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 36
+      },
+      "id": 42,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "sum by (model) (sum_over_time(netdata_prometheus_Ollama_ollama_tokens_per_second_sum_second_persec_average[$__interval])) / sum by (model) (sum_over_time(netdata_prometheus_Ollama_ollama_tokens_per_second_count_events_persec_average[$__interval]))",
+          "legendFormat": "{{model}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "title": "Generation speed (average per request)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 36
+      },
+      "id": 43,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(netdata_prometheus_Ollama_ollama_load_duration_seconds_sum_seconds_average[$__interval])) / sum(sum_over_time(netdata_prometheus_Ollama_ollama_load_duration_seconds_count_events_persec_average[$__interval]))",
+          "legendFormat": "model load",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(netdata_prometheus_Ollama_ollama_prompt_eval_duration_seconds_sum_seconds_average[$__interval])) / sum(sum_over_time(netdata_prometheus_Ollama_ollama_prompt_eval_duration_seconds_count_events_persec_average[$__interval]))",
+          "legendFormat": "prompt evaluation",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(netdata_prometheus_Ollama_ollama_eval_duration_seconds_sum_seconds_average[$__interval])) / sum(sum_over_time(netdata_prometheus_Ollama_ollama_eval_duration_seconds_count_events_persec_average[$__interval]))",
+          "legendFormat": "generation",
+          "refId": "C",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "title": "Average duration by phase",
       "type": "timeseries"
     },
     {
@@ -1712,7 +2136,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 36
+        "y": 43
       },
       "id": 22,
       "options": {
@@ -1758,7 +2182,7 @@
         "h": 7,
         "w": 16,
         "x": 8,
-        "y": 36
+        "y": 43
       },
       "id": 23,
       "options": {
@@ -1796,7 +2220,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 50
       },
       "id": 24,
       "panels": [],
@@ -1865,7 +2289,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 44
+        "y": 51
       },
       "id": 25,
       "options": {
@@ -1961,7 +2385,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 44
+        "y": 51
       },
       "id": 26,
       "options": {
@@ -2057,7 +2481,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 44
+        "y": 51
       },
       "id": 27,
       "options": {
@@ -2177,7 +2601,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 51
+        "y": 58
       },
       "id": 28,
       "options": {
@@ -2273,7 +2697,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 51
+        "y": 58
       },
       "id": 29,
       "options": {
@@ -2335,7 +2759,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 51
+        "y": 58
       },
       "id": 30,
       "options": {
@@ -2441,7 +2865,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 58
+        "y": 65
       },
       "id": 31,
       "options": {
@@ -2538,7 +2962,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 58
+        "y": 65
       },
       "id": 32,
       "options": {
@@ -2658,7 +3082,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 58
+        "y": 65
       },
       "id": 33,
       "options": {
@@ -2717,7 +3141,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 65
+        "y": 72
       },
       "id": 34,
       "options": {
@@ -2755,7 +3179,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 73
+        "y": 80
       },
       "id": 35,
       "panels": [],
@@ -2825,7 +3249,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 74
+        "y": 81
       },
       "id": 36,
       "options": {
@@ -2920,7 +3344,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 74
+        "y": 81
       },
       "id": 37,
       "options": {
@@ -3016,7 +3440,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 74
+        "y": 81
       },
       "id": 38,
       "options": {
@@ -3063,7 +3487,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 81
+        "y": 88
       },
       "id": 39,
       "options": {

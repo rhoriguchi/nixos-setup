@@ -105,7 +105,7 @@ in
         HINDSIGHT_API_DATABASE_URL = "postgresql://hindsight@/hindsight?host=/run/postgresql";
 
         HINDSIGHT_API_LLM_PROVIDER = "ollama";
-        HINDSIGHT_API_LLM_BASE_URL = "http://127.0.0.1:${toString config.services.ollama.port}/v1";
+        HINDSIGHT_API_LLM_BASE_URL = "http://127.0.0.1:${toString config.services.prometheus.exporters.ollama.port}/v1";
         HINDSIGHT_API_LLM_MODEL = lib.head config.services.ollama.loadModels;
         HINDSIGHT_API_LLM_MAX_CONCURRENT = "1";
 

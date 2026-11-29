@@ -799,7 +799,8 @@
     },
     "local-module-overrides": {
       "inputs": {
-        "nixos/netdata": "nixos/netdata"
+        "nixos/netdata": "nixos/netdata",
+        "nixos/ollama-exporter": "nixos/ollama-exporter"
       },
       "locked": {
         "path": "./modules/overrides",
@@ -820,6 +821,7 @@
           "nixpkgs"
         ],
         "ollama": "ollama",
+        "ollama-exporter": "ollama-exporter",
         "superfile": "superfile"
       },
       "locked": {
@@ -1056,6 +1058,23 @@
         "type": "github"
       }
     },
+    "nixos/ollama-exporter": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795976579,
+        "narHash": "sha256-ai4tyXFRJiQFLSI2ERiUaC+zhsqzlUc6940kLVA/pWM=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "d45e3c55a7f8365105b819dca43e6bf5ab2cd8b0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/595163/head",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1795761588,
@@ -1100,6 +1119,23 @@
       "original": {
         "owner": "NixOS",
         "ref": "pull/594247/head",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "ollama-exporter": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795976579,
+        "narHash": "sha256-ai4tyXFRJiQFLSI2ERiUaC+zhsqzlUc6940kLVA/pWM=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "d45e3c55a7f8365105b819dca43e6bf5ab2cd8b0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/595163/head",
         "repo": "nixpkgs",
         "type": "github"
       }

@@ -5,30 +5,40 @@
   ...
 }:
 {
-  services.ollama = {
-    enable = true;
+  services = {
+    ollama = {
+      enable = true;
 
-    host = "0.0.0.0";
+      port = 11435;
 
-    package =
-      if lib.elem "nvidia" config.services.xserver.videoDrivers then pkgs.ollama-cuda else pkgs.ollama;
+      package =
+        if lib.elem "nvidia" config.services.xserver.videoDrivers then pkgs.ollama-cuda else pkgs.ollama;
 
-    environmentVariables = {
-      OLLAMA_KEEP_ALIVE = "5m";
+      environmentVariables = {
+        OLLAMA_KEEP_ALIVE = "5m";
 
-      OLLAMA_CONTEXT_LENGTH = toString (1024 * 128);
-      OLLAMA_FLASH_ATTENTION = "1";
-      OLLAMA_NUM_PARALLEL = "1";
+        OLLAMA_CONTEXT_LENGTH = toString (1024 * 128);
+        OLLAMA_FLASH_ATTENTION = "1";
+        OLLAMA_NUM_PARALLEL = "1";
+      };
+
+      syncModels = true;
+      loadModels = [
+        # https://ollama.com/library/gemma4:12b
+        "gemma4:12b"
+      ];
     };
 
-    syncModels = true;
-    loadModels = [
-      # https://ollama.com/library/gemma4:12b
-      "gemma4:12b"
-    ];
+    prometheus.exporters.ollama = {
+      enable = true;
+
+      port = 11434;
+
+      ollamaHost = "http://127.0.0.1:${toString config.services.ollama.port}";
+    };
   };
 
   networking.firewall.interfaces.${config.services.tailscale.interfaceName}.allowedTCPPorts = [
-    config.services.ollama.port
+    config.services.prometheus.exporters.ollama.port
   ];
 }
