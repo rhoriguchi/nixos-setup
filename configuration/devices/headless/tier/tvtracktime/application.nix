@@ -11,7 +11,7 @@ let
   bindmountDir = "${rootBindmountDir}/seaweedfs";
   rendererBindmountDir = "${rootBindmountDir}/renderer";
 
-  version = "1.3.5";
+  version = "1.3.6";
 in
 {
   sops = {
@@ -318,7 +318,7 @@ in
               passwordFile = config.sops.secrets."services/tvTrackTime/dockerRegistryPassword".path;
             };
 
-            ports = [ "80:80" ];
+            ports = [ "80:8080" ];
           };
 
           renderer = {
