@@ -176,10 +176,16 @@ in
 
         dev.autoqa = false;
 
+        # Needs TypeSafe API key
+        defaultThinkingLevel = "auto";
+        prewalk.auto = "suggest";
+        task.autoParallel = "suggest";
+
         modelRoles = {
           default = "anthropic/claude-sonnet-5-5";
           commit = "anthropic/claude-haiku-5-5";
           advisor = "anthropic/claude-haiku-5-5";
+          smol = "anthropic/claude-haiku-5-5";
         };
 
         skills.customDirectories = [
