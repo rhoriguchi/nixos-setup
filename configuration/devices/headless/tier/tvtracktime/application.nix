@@ -33,8 +33,8 @@ in
         key = "services/tvTrackTime/postgres/password";
       };
 
-      "services/tvTrackTime/seaweedfs/accessKey" = { };
-      "services/tvTrackTime/seaweedfs/secretKey" = { };
+      "services/tvTrackTime/seaweedfs/backendAccessKey" = { };
+      "services/tvTrackTime/seaweedfs/backendSecretKey" = { };
       "services/tvTrackTime/seaweedfs/netdataAccessKey" = { };
       "services/tvTrackTime/seaweedfs/netdataSecretKey" = { };
 
@@ -56,11 +56,11 @@ in
         content = lib.toJSON {
           identities = [
             {
-              name = "tvtracktime";
+              name = "backend";
               credentials = [
                 {
-                  accessKey = config.sops.placeholder."services/tvTrackTime/seaweedfs/accessKey";
-                  secretKey = config.sops.placeholder."services/tvTrackTime/seaweedfs/secretKey";
+                  accessKey = config.sops.placeholder."services/tvTrackTime/seaweedfs/backendAccessKey";
+                  secretKey = config.sops.placeholder."services/tvTrackTime/seaweedfs/backendSecretKey";
                 }
               ];
               actions = [
@@ -107,8 +107,8 @@ in
             config.sops.placeholder."tvtracktime-backend+services/tvTrackTime/postgres/password"
           }
 
-          S3_ACCESS_KEY=${config.sops.placeholder."services/tvTrackTime/seaweedfs/accessKey"}
-          S3_SECRET_KEY=${config.sops.placeholder."services/tvTrackTime/seaweedfs/secretKey"}
+          S3_ACCESS_KEY=${config.sops.placeholder."services/tvTrackTime/seaweedfs/backendAccessKey"}
+          S3_SECRET_KEY=${config.sops.placeholder."services/tvTrackTime/seaweedfs/backendSecretKey"}
 
           DEMO_API_KEY=${config.sops.placeholder."services/tvTrackTime/demoApiKey"}
 
