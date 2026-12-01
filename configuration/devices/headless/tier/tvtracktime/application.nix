@@ -35,6 +35,8 @@ in
 
       "services/tvTrackTime/seaweedfs/accessKey" = { };
       "services/tvTrackTime/seaweedfs/secretKey" = { };
+      "services/tvTrackTime/seaweedfs/netdataAccessKey" = { };
+      "services/tvTrackTime/seaweedfs/netdataSecretKey" = { };
 
       "services/tvTrackTime/backend/jwtSecret" = { };
       "services/tvTrackTime/backend/turnstileSecret" = { };
@@ -67,6 +69,23 @@ in
                 "List"
                 "Tagging"
                 "Admin"
+              ];
+            }
+
+            {
+              name = "netdata";
+
+              credentials = [
+                {
+                  accessKey = config.sops.placeholder."services/tvTrackTime/seaweedfs/netdataAccessKey";
+                  secretKey = config.sops.placeholder."services/tvTrackTime/seaweedfs/netdataSecretKey";
+                }
+              ];
+
+              actions = [
+                "Read:tvtracktime"
+                "List:tvtracktime"
+                "Write:tvtracktime/netdata-s3check/*"
               ];
             }
 
@@ -123,8 +142,8 @@ in
                   region = "us-east-1";
                   bucket = "tvtracktime";
                   credentials = {
-                    access_key_id = config.sops.placeholder."services/tvTrackTime/seaweedfs/accessKey";
-                    secret_access_key = config.sops.placeholder."services/tvTrackTime/seaweedfs/secretKey";
+                    access_key_id = config.sops.placeholder."services/tvTrackTime/seaweedfs/netdataAccessKey";
+                    secret_access_key = config.sops.placeholder."services/tvTrackTime/seaweedfs/netdataSecretKey";
                   };
                 };
               };
