@@ -179,7 +179,10 @@ in
         # Needs TypeSafe API key
         defaultThinkingLevel = "auto";
         prewalk.auto = "suggest";
-        task.autoParallel = "suggest";
+        task = {
+          autoParallel = "suggest";
+          maxRecursionDepth = -1;
+        };
 
         modelRoles = {
           default = "anthropic/claude-sonnet-5-5";
