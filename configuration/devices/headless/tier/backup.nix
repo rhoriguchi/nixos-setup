@@ -133,6 +133,7 @@ in
           config.services.home-assistant.configDir
           config.services.jellyfin.dataDir
           config.services.loki.dataDir
+          config.services.open-webui.stateDir
           config.services.plex.dataDir
           config.services.syncthing.dataDir
           config.services.tautulli.dataDir

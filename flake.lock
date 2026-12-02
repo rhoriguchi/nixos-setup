@@ -839,6 +839,7 @@
           "nixpkgs"
         ],
         "ollama-exporter": "ollama-exporter",
+        "open-webui": "open-webui",
         "prowlarr": "prowlarr",
         "superfile": "superfile"
       },
@@ -1137,6 +1138,23 @@
       "original": {
         "owner": "NixOS",
         "ref": "pull/595163/head",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "open-webui": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796184531,
+        "narHash": "sha256-/1J/OLsNfQPGtVg9LAL06jXGnw/KAyMCX1lMNNmNNd0=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "e0b39ee9df5581a203aa7656509f267ee4632ec1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/596419/head",
         "repo": "nixpkgs",
         "type": "github"
       }

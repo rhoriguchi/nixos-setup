@@ -29,6 +29,11 @@
       flake = false;
     };
 
+    open-webui = {
+      url = "github:NixOS/nixpkgs/pull/596419/head";
+      flake = false;
+    };
+
     prowlarr = {
       url = "github:NixOS/nixpkgs/pull/595233/head";
       flake = false;
@@ -67,6 +72,11 @@
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=595163
           ollama-exporter =
             prev.callPackage (import "${inputs.ollama-exporter}/pkgs/by-name/ol/ollama-exporter/package.nix")
+              { };
+
+          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=596419
+          open-webui =
+            prev.callPackage (import "${inputs.open-webui}/pkgs/by-name/op/open-webui/package.nix")
               { };
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=595233

@@ -9,5 +9,6 @@
     "home-assistant"
     "jellyfin"
     "mealie"
+    "open-webui"
   ];
 }

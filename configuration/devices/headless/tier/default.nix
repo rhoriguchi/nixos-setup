@@ -22,6 +22,7 @@
     ./nix-remote-builder.nix
     ./nvidia-quadro-rtx-5000.nix
     ./ollama.nix
+    ./open-webui
     ./plex
     ./prometheus.nix
     ./rustdesk.nix

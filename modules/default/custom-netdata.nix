@@ -255,6 +255,35 @@ in
         ++ lib.optionals config.networking.enableIPv6 [ "[::1]" ];
       };
 
+      open-webui.environment = lib.mkIf config.services.open-webui.enable {
+        ENABLE_OTEL = "True";
+        ENABLE_OTEL_METRICS = "True";
+        OTEL_METRICS_OTLP_SPAN_EXPORTER = "http";
+        OTEL_METRICS_EXPORTER_OTLP_ENDPOINT = "http://${config.services.opentelemetry-collector.settings.receivers.otlp.protocols.http.endpoint}/v1/metrics";
+      };
+
+      opentelemetry-collector = lib.mkIf config.services.open-webui.enable {
+        enable = true;
+
+        package = pkgs.opentelemetry-collector-contrib;
+
+        settings = {
+          receivers.otlp.protocols.http.endpoint = "127.0.0.1:4318";
+
+          exporters.prometheus.endpoint = "127.0.0.1:9464";
+
+          service = {
+            # the collector's own metrics default to 127.0.0.1:8888, taken by hindsight
+            telemetry.metrics.level = "none";
+
+            pipelines.metrics = {
+              receivers = [ "otlp" ];
+              exporters = [ "prometheus" ];
+            };
+          };
+        };
+      };
+
       prometheus.exporters = {
         borgmatic = {
           enable = config.services.borgmatic.enable;
@@ -747,6 +776,10 @@ in
               ++ lib.optional config.services.prometheus.exporters.ollama.enable {
                 name = "Ollama";
                 url = "http://127.0.0.1:${toString config.services.prometheus.exporters.ollama.port}/metrics";
+              }
+              ++ lib.optional config.services.open-webui.enable {
+                name = "Open WebUI";
+                url = "http://${config.services.opentelemetry-collector.settings.exporters.prometheus.endpoint}/metrics";
               }
               ++ lib.optional config.services.prometheus.exporters.pihole.enable {
                 name = "Pi-hole";

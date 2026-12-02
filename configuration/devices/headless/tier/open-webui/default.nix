@@ -1,0 +1,259 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  port = 8780;
+
+  hindsightApiUrl = "http://127.0.0.1:${config.systemd.services.hindsight.environment.HINDSIGHT_API_PORT}";
+  hindsightProxyPort = 8781;
+  hindsightBankPrefix = "open-webui-";
+  hindsightUserNamePattern = "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$";
+
+  mcps = {
+    hindsight = {
+      type = "mcp";
+      url = "http://127.0.0.1:${toString hindsightProxyPort}/mcp/";
+      path = "";
+
+      auth_type = "none";
+      key = "";
+      headers."X-Open-WebUI-User-Name" = "{{USER_NAME}}";
+
+      config.enable = true;
+
+      info = {
+        id = "hindsight";
+        name = "Hindsight memory";
+        description = "Your personal long-term memory (retain/recall/reflect)";
+      };
+    };
+
+    github = {
+      type = "mcp";
+      url = "https://api.githubcopilot.com/mcp/readonly";
+      path = "";
+
+      auth_type = "bearer";
+      key = config.sops.placeholder."services/open-webui/githubToken";
+
+      config.enable = true;
+
+      info = {
+        id = "github";
+        name = "GitHub";
+        description = "Read-only access to public GitHub repositories";
+      };
+    };
+  };
+
+  chatModel = "gemma4:12b";
+  taskModel = "gemma3:1b";
+
+  hindsightSyncScript =
+    pkgs.writers.writePython3 "open-webui-hindsight-sync"
+      {
+        libraries = [
+          pkgs.python3Packages.requests
+        ];
+
+        flakeIgnore = [ "E501" ];
+      }
+      (
+        lib.readFile (
+          pkgs.replaceVars ./script.py {
+            databasePath = "${config.services.open-webui.stateDir}/data/webui.db";
+            inherit hindsightApiUrl;
+            quietSeconds = toString (60 * 5);
+            bankPrefix = hindsightBankPrefix;
+            userNamePattern = hindsightUserNamePattern;
+          }
+        )
+      );
+in
+{
+  assertions = [
+    {
+      assertion = lib.elem chatModel config.services.ollama.loadModels;
+      message = "open-webui chat model ${chatModel} is not in services.ollama.loadModels";
+    }
+    {
+      assertion = lib.elem taskModel config.services.ollama.loadModels;
+      message = "open-webui task model ${taskModel} is not in services.ollama.loadModels";
+    }
+  ];
+
+  sops = {
+    secrets = {
+      "services/authelia/oidc/clientSecrets/open-webui/secret" = { };
+      "services/open-webui/githubToken" = { };
+    };
+
+    templates."services.open-webui.environmentFile" = {
+      content = ''
+        OAUTH_CLIENT_SECRET=${
+          config.sops.placeholder."services/authelia/oidc/clientSecrets/open-webui/secret"
+        }
+
+        TOOL_SERVER_CONNECTIONS='${lib.toJSON (lib.attrValues mcps)}'
+      '';
+
+      restartUnits = [ config.systemd.services.open-webui.name ];
+    };
+  };
+
+  services = {
+    open-webui = {
+      enable = true;
+
+      environmentFile = config.sops.templates."services.open-webui.environmentFile".path;
+
+      inherit port;
+
+      environment = {
+        ENABLE_OLLAMA_API = "True";
+        OLLAMA_BASE_URL = "http://127.0.0.1:${toString config.services.prometheus.exporters.ollama.port}";
+        ENABLE_OPENAI_API = "False";
+        DEFAULT_MODELS = chatModel;
+
+        DEFAULT_MODEL_METADATA = lib.toJSON {
+          defaultFeatureIds = [ "web_search" ];
+
+          toolIds = lib.pipe mcps [
+            lib.attrValues
+            (map (mcp: "server:mcp:${mcp.info.id}"))
+          ];
+        };
+
+        ENABLE_PERSISTENT_CONFIG = "False";
+
+        WEBUI_URL = "https://chat.00a.ch";
+
+        ENABLE_OAUTH_SIGNUP = "True";
+        OAUTH_MERGE_ACCOUNTS_BY_EMAIL = "True";
+        OAUTH_CLIENT_ID = "open-webui";
+        OPENID_PROVIDER_URL = "https://authelia.00a.ch/.well-known/openid-configuration";
+        OAUTH_PROVIDER_NAME = "Authelia";
+        OAUTH_SCOPES = lib.concatStringsSep " " [
+          "openid"
+          "email"
+          "profile"
+          "groups"
+        ];
+        OAUTH_CODE_CHALLENGE_METHOD = "S256";
+        OAUTH_USERNAME_CLAIM = "preferred_username";
+        OAUTH_UPDATE_NAME_ON_LOGIN = "True";
+        ENABLE_OAUTH_ROLE_MANAGEMENT = "True";
+        OAUTH_ROLES_CLAIM = "groups";
+        OAUTH_ALLOWED_ROLES = "open-webui,admin";
+        OAUTH_ADMIN_ROLES = "admin";
+        OAUTH_AUTO_REDIRECT = "True";
+
+        ENABLE_LOGIN_FORM = "False";
+        ENABLE_PASSWORD_AUTH = "False";
+        DEFAULT_USER_ROLE = "user";
+
+        ENABLE_WEB_SEARCH = "True";
+        WEB_SEARCH_ENGINE = "duckduckgo";
+        BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL = "True";
+
+        ENABLE_CODE_EXECUTION = "False";
+        ENABLE_CODE_INTERPRETER = "False";
+        ENABLE_IMAGE_GENERATION = "False";
+        ENABLE_COMMUNITY_SHARING = "True";
+
+        TASK_MODEL = taskModel;
+        ENABLE_TITLE_GENERATION = "True";
+        ENABLE_TAGS_GENERATION = "True";
+        ENABLE_FOLLOW_UP_GENERATION = "False";
+        ENABLE_AUTOCOMPLETE_GENERATION = "False";
+
+        SCARF_NO_ANALYTICS = "True";
+        DO_NOT_TRACK = "True";
+        ANONYMIZED_TELEMETRY = "False";
+
+        ENABLE_VERSION_UPDATE_CHECK = "False";
+      };
+    };
+
+    infomaniak = {
+      enable = true;
+
+      hostnames = [ "chat.00a.ch" ];
+    };
+
+    nginx.virtualHosts = {
+      "chat.00a.ch" = {
+        enableACME = true;
+        forceSSL = true;
+
+        locations."/" = {
+          proxyPass = "http://127.0.0.1:${toString port}";
+
+          proxyWebsockets = true;
+
+          extraConfig = ''
+            proxy_buffering off;
+            proxy_read_timeout ${toString (60 * 5)}s;
+          '';
+        };
+
+        locations."/api/v1/auths/update/profile".return = 403;
+      };
+
+      "open-webui-hindsight" = {
+        listen = [
+          {
+            addr = "127.0.0.1";
+            port = hindsightProxyPort;
+          }
+        ];
+
+        extraConfig = ''
+          access_log off;
+        '';
+
+        locations = {
+          "/mcp/" = {
+            proxyPass = "${hindsightApiUrl}/mcp/$hindsight_bank/";
+
+            extraConfig = ''
+              if ($http_x_open_webui_user_name !~ "${hindsightUserNamePattern}") {
+                return 403;
+              }
+              set $hindsight_bank "${hindsightBankPrefix}$http_x_open_webui_user_name";
+
+              proxy_http_version 1.1;
+              proxy_buffering off;
+              proxy_read_timeout ${toString (60 * 5)}s;
+            '';
+          };
+
+          "/".return = 404;
+        };
+      };
+    };
+  };
+
+  systemd.services.open-webui-hindsight-sync = {
+    wants = [ config.systemd.services.hindsight.name ];
+    after = [ config.systemd.services.hindsight.name ];
+
+    script = "${hindsightSyncScript}";
+
+    startAt = "*:0/5";
+
+    serviceConfig = {
+      Type = "oneshot";
+
+      StateDirectory = "open-webui-hindsight-sync";
+
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+      ProtectSystem = "full";
+      ProtectHome = true;
+    };
+  };
+}
