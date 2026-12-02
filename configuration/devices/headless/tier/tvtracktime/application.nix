@@ -9,9 +9,8 @@ let
 
   rootBindmountDir = "/mnt/bindmount/tvtracktime";
   bindmountDir = "${rootBindmountDir}/seaweedfs";
-  rendererBindmountDir = "${rootBindmountDir}/renderer";
 
-  version = "1.3.8";
+  version = "1.3.9";
 in
 {
   sops = {
@@ -35,6 +34,8 @@ in
 
       "services/tvTrackTime/seaweedfs/backendAccessKey" = { };
       "services/tvTrackTime/seaweedfs/backendSecretKey" = { };
+      "services/tvTrackTime/seaweedfs/rendererAccessKey" = { };
+      "services/tvTrackTime/seaweedfs/rendererSecretKey" = { };
       "services/tvTrackTime/seaweedfs/netdataAccessKey" = { };
       "services/tvTrackTime/seaweedfs/netdataSecretKey" = { };
 
@@ -57,18 +58,45 @@ in
           identities = [
             {
               name = "backend";
+
               credentials = [
                 {
                   accessKey = config.sops.placeholder."services/tvTrackTime/seaweedfs/backendAccessKey";
                   secretKey = config.sops.placeholder."services/tvTrackTime/seaweedfs/backendSecretKey";
                 }
               ];
+
               actions = [
-                "Read"
-                "Write"
-                "List"
-                "Tagging"
-                "Admin"
+                "List:tvtracktime"
+              ]
+              ++
+                lib.concatMap
+                  (prefix: [
+                    "Read:tvtracktime/${prefix}/*"
+                    "Write:tvtracktime/${prefix}/*"
+                  ])
+                  [
+                    "series"
+                    "series-preview"
+                    "person"
+                    "characters"
+                    "watch-providers"
+                  ];
+            }
+
+            {
+              name = "renderer";
+
+              credentials = [
+                {
+                  accessKey = config.sops.placeholder."services/tvTrackTime/seaweedfs/rendererAccessKey";
+                  secretKey = config.sops.placeholder."services/tvTrackTime/seaweedfs/rendererSecretKey";
+                }
+              ];
+
+              actions = [
+                "Read:tvtracktime/previews/*"
+                "Write:tvtracktime/previews/*"
               ];
             }
 
@@ -126,6 +154,8 @@ in
       "services.tvtracktime.renderer.environmentFile" = {
         content = ''
           DEMO_API_KEY=${config.sops.placeholder."services/tvTrackTime/demoApiKey"}
+          S3_ACCESS_KEY=${config.sops.placeholder."services/tvTrackTime/seaweedfs/rendererAccessKey"}
+          S3_SECRET_KEY=${config.sops.placeholder."services/tvTrackTime/seaweedfs/rendererSecretKey"}
         '';
 
         restartUnits = [ config.systemd.services."container@tvtracktime-application".name ];
@@ -170,24 +200,12 @@ in
     ];
   };
 
-  fileSystems.${rendererBindmountDir} = {
-    depends = [ "/var/lib/tvtracktime-renderer" ];
-    device = "/var/lib/tvtracktime-renderer";
-    fsType = "fuse.bindfs";
-    noCheck = true;
-    options = [
-      "map=root/1000:@root/@1000"
-    ];
-  };
-
   systemd.tmpfiles.rules = [
     "d /var/lib/tvtracktime-postgresql 0750 ${toString containerCfg.users.users.postgres.uid} ${toString containerCfg.users.groups.postgres.gid}"
     "d /var/lib/tvtracktime-seaweedfs 0750 root root"
-    "d /var/lib/tvtracktime-renderer 0750 root root"
 
     "d ${rootBindmountDir} 0750 root root"
     "d ${bindmountDir} 0750 root root"
-    "d ${rendererBindmountDir} 0750 root root"
   ];
 
   services.custom-netdata.extraGoCollectors."go.d/s3check.conf" =
@@ -231,11 +249,6 @@ in
       "/var/lib/seaweedfs" = {
         isReadOnly = false;
         hostPath = bindmountDir;
-      };
-
-      "/var/lib/renderer" = {
-        isReadOnly = false;
-        hostPath = rendererBindmountDir;
       };
     };
 
@@ -340,16 +353,14 @@ in
             ports = [ "80:8080" ];
           };
 
-          renderer = {
-            image = "ghcr.io/rhoriguchi/tvtracktime/renderer:${version}";
+          frontend-renderer = {
+            image = "ghcr.io/rhoriguchi/tvtracktime/frontend-renderer:${version}";
 
             login = {
               registry = "ghcr.io";
               username = "rhoriguchi";
               passwordFile = config.sops.secrets."services/tvTrackTime/dockerRegistryPassword".path;
             };
-
-            ports = [ "3000:3000" ];
 
             extraOptions = [
               "--add-host=tvtracktime.com:${config.containers.tvtracktime-application.hostAddress}"
@@ -362,11 +373,9 @@ in
             environment = {
               FRONTEND_URL = "http://tvtracktime.com";
               BACKEND_URL = "http://backend:8080";
+              S3_URL = "http://seaweedfs:8333";
+              S3_BUCKET = "tvtracktime";
             };
-
-            volumes = [
-              "/var/lib/renderer:/data"
-            ];
           };
         };
       };

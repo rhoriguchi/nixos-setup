@@ -79,8 +79,6 @@ in
           "/swagger-ui".proxyPass = "http://${localAddress}:8080";
           "/v3/api-docs".proxyPass = "http://${localAddress}:8080";
 
-          "/previews/".proxyPass = "http://${localAddress}:3000";
-
           "/s3/".proxyPass = "http://${localAddress}:8333/tvtracktime/";
         };
       };
