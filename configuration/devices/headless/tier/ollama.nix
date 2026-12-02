@@ -26,6 +26,10 @@
       loadModels = [
         # https://ollama.com/library/gemma4:12b
         "gemma4:12b"
+
+        # https://ollama.com/library/gemma3:1b
+        # background task model for open-webui, keep last
+        "gemma3:1b"
       ];
     };
 

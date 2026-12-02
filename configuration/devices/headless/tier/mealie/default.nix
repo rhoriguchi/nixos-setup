@@ -5,15 +5,17 @@
   ...
 }:
 let
-  aiProviders = lib.optionals config.services.ollama.syncModels (
-    map (model: {
-      name = "Ollama - ${model}";
+  llmModel = "gemma4:12b";
+
+  aiProviders = lib.optionals config.services.ollama.syncModels [
+    {
+      name = "Ollama - ${llmModel}";
       baseUrl = "http://127.0.0.1:${toString config.services.prometheus.exporters.ollama.port}/v1";
       apiKey = "ollama";
-      inherit model;
+      model = llmModel;
       image = true;
-    }) config.services.ollama.loadModels
-  );
+    }
+  ];
 
   pythonScript =
     pkgs.writers.writePython3 "mealie-setup"
@@ -38,6 +40,13 @@ let
       );
 in
 {
+  assertions = [
+    {
+      assertion = lib.elem llmModel config.services.ollama.loadModels;
+      message = "mealie AI model ${llmModel} is not in services.ollama.loadModels";
+    }
+  ];
+
   sops = {
     secrets = {
       "services/authelia/oidc/clientSecrets/mealie/secret" = { };

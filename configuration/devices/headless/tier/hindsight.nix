@@ -6,6 +6,8 @@
 }:
 let
   port = 8888;
+
+  llmModel = "gemma4:12b";
   controlPlanePort = 9999;
 
   controlPlane = pkgs.llm-agents.hindsight-control-plane;
@@ -55,6 +57,13 @@ let
   });
 in
 {
+  assertions = [
+    {
+      assertion = lib.elem llmModel config.services.ollama.loadModels;
+      message = "hindsight LLM model ${llmModel} is not in services.ollama.loadModels";
+    }
+  ];
+
   users = {
     users.hindsight = {
       isSystemUser = true;
@@ -106,7 +115,7 @@ in
 
         HINDSIGHT_API_LLM_PROVIDER = "ollama";
         HINDSIGHT_API_LLM_BASE_URL = "http://127.0.0.1:${toString config.services.prometheus.exporters.ollama.port}/v1";
-        HINDSIGHT_API_LLM_MODEL = lib.head config.services.ollama.loadModels;
+        HINDSIGHT_API_LLM_MODEL = llmModel;
         HINDSIGHT_API_LLM_MAX_CONCURRENT = "1";
 
         # gemma4:12b needs 65-110s per reflect call and the unit serializes

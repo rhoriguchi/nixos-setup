@@ -202,6 +202,7 @@ in
 
           modelOverrides = {
             "gemma4:12b".contextWindow = 128 * 1024;
+            "gemma3:1b".contextWindow = 32 * 1024;
           };
         };
       };
