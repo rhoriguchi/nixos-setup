@@ -50,37 +50,42 @@ in
       "tvtracktime.com" = {
         inherit listen;
 
-        locations = {
-          "/".proxyPass = "http://${localAddress}:80";
+        locations = lib.mkMerge [
+          {
+            "/".proxyPass = "http://${localAddress}:80";
 
-          "~ ^/series/(?<seriesId>[0-9]+)$" = {
-            proxyPass = "http://${localAddress}:80";
+            "~ ^/series/(?<seriesId>[0-9]+)$" = {
+              proxyPass = "http://${localAddress}:80";
 
-            extraConfig = ''
-              if ($tvtracktime_link_preview_bot) {
-                rewrite ^ /api/link-preview/series/$seriesId last;
-              }
+              extraConfig = ''
+                if ($tvtracktime_link_preview_bot) {
+                  rewrite ^ /api/link-preview/series/$seriesId last;
+                }
+              '';
+            };
+
+            "= /sitemap.xml".alias = pkgs.writeText "sitemap.xml" ''
+              <?xml version="1.0" encoding="UTF-8"?>
+              <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+                <url>
+                  <loc>https://tvtracktime.com</loc>
+                </url>
+              </urlset>
             '';
-          };
 
-          "= /sitemap.xml".alias = pkgs.writeText "sitemap.xml" ''
-            <?xml version="1.0" encoding="UTF-8"?>
-            <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-              <url>
-                <loc>https://tvtracktime.com</loc>
-              </url>
-            </urlset>
-          '';
+            "/api/".proxyPass = "http://${localAddress}:8080/";
 
-          "/api/".proxyPass = "http://${localAddress}:8080/";
-          "/api/metrics".return = 404;
-          "= /api/health".return = 404;
+            "/s3/".proxyPass = "http://${localAddress}:8333/tvtracktime/";
+          }
 
-          "/swagger-ui".proxyPass = "http://${localAddress}:8080";
-          "/v3/api-docs".proxyPass = "http://${localAddress}:8080";
+          (lib.genAttrs [ "/api/metrics" "= /api/health" ] (_: {
+            return = 404;
+          }))
 
-          "/s3/".proxyPass = "http://${localAddress}:8333/tvtracktime/";
-        };
+          (lib.genAttrs [ "/swagger-ui" "/v3/api-docs" ] (_: {
+            proxyPass = "http://${localAddress}:8080";
+          }))
+        ];
       };
 
       "www.tvtracktime.com" = {

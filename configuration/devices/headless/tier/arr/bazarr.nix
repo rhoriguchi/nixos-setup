@@ -455,14 +455,18 @@ in
           include /run/nginx-authelia/location.conf;
         '';
 
-        locations = {
-          "/".return = "302 /anime";
-          "/series".return = "302 /series-movies";
-          "/movies".return = "302 /series-movies";
+        locations = lib.mkMerge [
+          {
+            "/".return = "302 /anime";
 
-          "/anime" = createNginxVirtualHostLocation "anime";
-          "/series-movies" = createNginxVirtualHostLocation "series-movies";
-        };
+            "/anime" = createNginxVirtualHostLocation "anime";
+            "/series-movies" = createNginxVirtualHostLocation "series-movies";
+          }
+
+          (lib.genAttrs [ "/series" "/movies" ] (_: {
+            return = "302 /series-movies";
+          }))
+        ];
       };
     };
   };

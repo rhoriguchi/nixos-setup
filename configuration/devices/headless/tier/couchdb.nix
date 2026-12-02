@@ -19,6 +19,13 @@ let
       return 204;
     }
   '';
+
+  adminAuthConfig = ''
+    include /run/nginx-authelia/auth.conf;
+
+    proxy_set_header X-Auth-CouchDB-UserName ${config.services.couchdb.adminUser};
+    proxy_set_header X-Auth-CouchDB-Roles _admin;
+  '';
 in
 {
   sops = {
@@ -136,32 +143,17 @@ in
         locations = {
           "= /" = {
             proxyPass = "http://127.0.0.1:${toString config.services.couchdb.port}/_utils/";
-            extraConfig = ''
-              include /run/nginx-authelia/auth.conf;
-
-              proxy_set_header X-Auth-CouchDB-UserName ${config.services.couchdb.adminUser};
-              proxy_set_header X-Auth-CouchDB-Roles _admin;
-            '';
+            extraConfig = adminAuthConfig;
           };
 
           "/" = {
             proxyPass = "http://127.0.0.1:${toString config.services.couchdb.port}";
-            extraConfig = ''
-              include /run/nginx-authelia/auth.conf;
-
-              proxy_set_header X-Auth-CouchDB-UserName ${config.services.couchdb.adminUser};
-              proxy_set_header X-Auth-CouchDB-Roles _admin;
-            '';
+            extraConfig = adminAuthConfig;
           };
 
           "/dashboard.assets/" = {
             proxyPass = "http://127.0.0.1:${toString config.services.couchdb.port}/_utils/dashboard.assets/";
-            extraConfig = ''
-              include /run/nginx-authelia/auth.conf;
-
-              proxy_set_header X-Auth-CouchDB-UserName ${config.services.couchdb.adminUser};
-              proxy_set_header X-Auth-CouchDB-Roles _admin;
-            '';
+            extraConfig = adminAuthConfig;
           };
 
           "= /sync/" = {

@@ -371,29 +371,32 @@ in
         enableACME = true;
         forceSSL = true;
 
-        locations = {
-          "/" = {
-            proxyPass = "http://127.0.0.1:${toString config.services.declarative-jellyfin.network.internalHttpPort}";
+        locations = lib.mkMerge [
+          {
+            "/" = {
+              proxyPass = "http://127.0.0.1:${toString config.services.declarative-jellyfin.network.internalHttpPort}";
 
-            proxyWebsockets = true;
+              proxyWebsockets = true;
 
-            extraConfig = ''
-              proxy_buffering off;
-            '';
-          };
+              extraConfig = ''
+                proxy_buffering off;
+              '';
+            };
 
-          "/web/index.html" = {
-            proxyPass = "http://127.0.0.1:${toString config.services.declarative-jellyfin.network.internalHttpPort}";
+            "/web/index.html" = {
+              proxyPass = "http://127.0.0.1:${toString config.services.declarative-jellyfin.network.internalHttpPort}";
 
-            extraConfig = ''
-              # Needed for OIDC Authentication
-              more_set_headers 'X-Frame-Options: SAMEORIGIN';
-            '';
-          };
+              extraConfig = ''
+                # Needed for OIDC Authentication
+                more_set_headers 'X-Frame-Options: SAMEORIGIN';
+              '';
+            };
+          }
 
-          "/api-docs".return = 444;
-          "/metrics".return = 444;
-        };
+          (lib.genAttrs [ "/api-docs" "/metrics" ] (_: {
+            return = 444;
+          }))
+        ];
       };
     };
   };
