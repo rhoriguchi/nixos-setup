@@ -9,6 +9,7 @@ let
 
   hindsightApiUrl = "http://127.0.0.1:${config.systemd.services.hindsight.environment.HINDSIGHT_API_PORT}";
   hindsightProxyPort = 8781;
+  nixosMcpPort = 8782;
   hindsightBankPrefix = "open-webui-";
   hindsightUserNamePattern = "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$";
 
@@ -61,6 +62,27 @@ let
         id = "github";
         name = "GitHub";
         description = "Read-only access to public GitHub repositories";
+      };
+    };
+
+    nixos = {
+      type = "mcp";
+      url = "http://127.0.0.1:${toString nixosMcpPort}/mcp";
+      path = "";
+
+      auth_type = "none";
+      key = "";
+
+      config = {
+        enable = true;
+
+        access_grants = publicAccessGrants;
+      };
+
+      info = {
+        id = "nixos";
+        name = "NixOS";
+        description = "Search NixOS packages, options, Home Manager and nixpkgs docs";
       };
     };
   };
@@ -253,22 +275,45 @@ in
     };
   };
 
-  systemd.services.open-webui-hindsight-sync = {
-    after = [ config.systemd.services.hindsight.name ];
+  systemd.services = {
+    open-webui-mcp-nixos = {
+      wantedBy = [ "multi-user.target" ];
 
-    script = "${hindsightSyncScript}";
+      environment = {
+        MCP_NIXOS_TRANSPORT = "http";
+        MCP_NIXOS_HOST = "127.0.0.1";
+        MCP_NIXOS_PORT = toString nixosMcpPort;
+        MCP_NIXOS_STATELESS_HTTP = "true";
+      };
 
-    startAt = "*:0/5";
+      serviceConfig = {
+        ExecStart = "${pkgs.mcp-nixos}/bin/mcp-nixos";
 
-    serviceConfig = {
-      Type = "oneshot";
+        DynamicUser = true;
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+      };
+    };
 
-      StateDirectory = "open-webui-hindsight-sync";
+    open-webui-hindsight-sync = {
+      after = [ config.systemd.services.hindsight.name ];
 
-      NoNewPrivileges = true;
-      PrivateTmp = true;
-      ProtectSystem = "full";
-      ProtectHome = true;
+      script = "${hindsightSyncScript}";
+
+      startAt = "*:0/5";
+
+      serviceConfig = {
+        Type = "oneshot";
+
+        StateDirectory = "open-webui-hindsight-sync";
+
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "full";
+        ProtectHome = true;
+      };
     };
   };
 }
