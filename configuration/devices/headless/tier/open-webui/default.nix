@@ -12,6 +12,14 @@ let
   hindsightBankPrefix = "open-webui-";
   hindsightUserNamePattern = "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$";
 
+  publicAccessGrants = [
+    {
+      principal_type = "user";
+      principal_id = "*";
+      permission = "read";
+    }
+  ];
+
   mcps = {
     hindsight = {
       type = "mcp";
@@ -22,7 +30,11 @@ let
       key = "";
       headers."X-Open-WebUI-User-Name" = "{{USER_NAME}}";
 
-      config.enable = true;
+      config = {
+        enable = true;
+
+        access_grants = publicAccessGrants;
+      };
 
       info = {
         id = "hindsight";
@@ -39,7 +51,11 @@ let
       auth_type = "bearer";
       key = config.sops.placeholder."services/open-webui/githubToken";
 
-      config.enable = true;
+      config = {
+        enable = true;
+
+        access_grants = publicAccessGrants;
+      };
 
       info = {
         id = "github";
