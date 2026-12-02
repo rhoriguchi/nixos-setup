@@ -4,8 +4,8 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs?ref=nixos-unstable";
 
-    adguardhome = {
-      url = "github:NixOS/nixpkgs/pull/594960/head";
+    discord = {
+      url = "github:NixOS/nixpkgs/pull/596428/head";
       flake = false;
     };
 
@@ -50,10 +50,8 @@
     {
       overlays.default = nixpkgs.lib.composeManyExtensions [
         (_: prev: {
-          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=594960
-          adguardhome =
-            prev.callPackage (import "${inputs.adguardhome}/pkgs/by-name/ad/adguardhome/package.nix")
-              { };
+          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=596428
+          discord = prev.callPackage (import "${inputs.discord}/pkgs/by-name/di/discord/package.nix") { };
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=467867
           gamedig = prev.callPackage (import "${inputs.gamedig}/pkgs/by-name/ga/gamedig/package.nix") { };
