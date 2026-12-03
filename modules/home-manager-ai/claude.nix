@@ -57,6 +57,8 @@ in
 
         promptSuggestionEnabled = false;
 
+        autoCompactWindow = 1000 * 1000;
+
         attribution = {
           commits = false;
           pullRequests = false;
