@@ -17,7 +17,7 @@ in
     noCheck = true;
     options = [
       # tmpfiles `d` on the mount point would otherwise chmod the syncthing
-      # folder through bindfs
+      # folder root through bindfs, making it read-only for syncthing
       "chmod-ignore"
       "map=${
         lib.concatStringsSep ":" [
