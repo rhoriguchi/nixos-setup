@@ -69,6 +69,7 @@ in
     ];
 
     folders = [
+      "Books"
       "Documents"
       "Git"
       "Series"
