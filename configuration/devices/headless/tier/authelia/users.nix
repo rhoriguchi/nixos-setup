@@ -6,6 +6,7 @@
     "admin"
   ];
   sillert.groups = [
+    "bookorbit"
     "home-assistant"
     "jellyfin"
     "mealie"

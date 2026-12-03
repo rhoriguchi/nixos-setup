@@ -106,6 +106,7 @@ let
               // (cnames "XXLPitu-Tier.local" [
                 "authelia.00a.ch"
                 "bazarr.00a.ch"
+                "bookorbit.00a.ch"
                 "chat.00a.ch"
                 "couchdb.00a.ch"
                 "deluge.00a.ch"

@@ -128,6 +128,7 @@ in
           tags = [
             "series"
             "movies"
+            "books"
           ];
         };
 

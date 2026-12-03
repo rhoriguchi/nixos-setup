@@ -9,6 +9,7 @@
     ./arr
     ./authelia
     ./backup.nix
+    ./bookorbit
     ./couchdb.nix
     ./fancontrol.nix
     ./grafana
