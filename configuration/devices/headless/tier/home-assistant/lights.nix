@@ -45,8 +45,8 @@
       platform = "group";
       name = "Group Office";
       entities = [
-        "light.office_signe_gradient_wall"
         "light.office_signe_gradient_door"
+        "light.office_signe_gradient_wall"
       ];
     }
     {
