@@ -19,6 +19,8 @@
       Rename: `light.bedroom_nightstand_lamp_left`
     - Serial number: `08:D5:D1:35:34:37:5C:1A`
       Rename: `light.bedroom_nightstand_lamp_right`
+    - Serial number: `7E:2A:E6:4F:9A:7C:17:A7`
+      Rename: `light.office_monitor_light_bar`
   - Philips Hue
     - Host: `C42996CAC1E6.local`
   - Shelly

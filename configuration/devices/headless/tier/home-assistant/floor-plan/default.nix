@@ -347,6 +347,7 @@ let
                   })
 
                   (light "office_signe_gradient_wall" "light.office_signe_gradient_wall" 1221 284)
+                  (light "office_monitor_light_bar" "light.office_monitor_light_bar" 1194 185)
                   (light "office_signe_gradient_door" "light.office_signe_gradient_door" 1039 452)
                   (climate {
                     id = "office_climate";

@@ -333,6 +333,10 @@ in
                         name = "Signe Gradient door";
                         entity = "light.office_signe_gradient_door";
                       }
+                      {
+                        name = "Monitor light bar";
+                        entity = "light.office_monitor_light_bar";
+                      }
                     ];
                   }
                   {
