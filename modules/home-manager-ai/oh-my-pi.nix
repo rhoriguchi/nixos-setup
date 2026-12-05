@@ -36,24 +36,34 @@ let
   ompSandboxed = agentJail.mkJailedAgent {
     package = pkgs.llm-agents.omp;
 
-    extraPkgs = lspPkgs;
+    extraPkgs = lspPkgs ++ lib.optional config.programs.tmux.enable config.programs.tmux.package;
 
-    extraPermissions = [
-      (agentJail.combinators.try-readwrite "${homeDirectory}/.omp")
+    extraPermissions =
+      lib.optionals config.programs.tmux.enable [
+        (agentJail.combinators.try-fwd-env "TMUX")
+        (agentJail.combinators.try-fwd-env "TMUX_PANE")
+        (agentJail.combinators.add-runtime ''
+          if [ -n "''${TMUX-}" ] && [ -S "''${TMUX%%,*}" ]; then
+            RUNTIME_ARGS+=(--bind "''${TMUX%%,*}" "''${TMUX%%,*}")
+          fi
+        '')
+      ]
+      ++ [
+        (agentJail.combinators.try-readwrite "${homeDirectory}/.omp")
 
-      (agentJail.combinators.set-env "PUPPETEER_EXECUTABLE_PATH" "${pkgs.chromium}/bin/chromium")
+        (agentJail.combinators.set-env "PUPPETEER_EXECUTABLE_PATH" "${pkgs.chromium}/bin/chromium")
 
-      (agentJail.combinators.add-runtime ''
-        case "$(realpath "$PWD")" in
-          /tmp | /tmp/*)
-            RUNTIME_ARGS+=(
-              --setenv HINDSIGHT_AUTO_RETAIN 0
-              --setenv HINDSIGHT_AUTO_RECALL 0
-            )
-            ;;
-        esac
-      '')
-    ];
+        (agentJail.combinators.add-runtime ''
+          case "$(realpath "$PWD")" in
+            /tmp | /tmp/*)
+              RUNTIME_ARGS+=(
+                --setenv HINDSIGHT_AUTO_RETAIN 0
+                --setenv HINDSIGHT_AUTO_RECALL 0
+              )
+              ;;
+          esac
+        '')
+      ];
   };
 
   mcpServers = lib.optionalAttrs config.programs.mcp.enable (
@@ -156,6 +166,47 @@ in
     ];
 
     file = {
+      "${homeDirectory}/.omp/agent/extensions/fork-tmux.ts" = lib.mkIf config.programs.tmux.enable {
+        text = ''
+          import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
+
+          const quote = (value: string) => "'" + value.replaceAll("'", "'\\'''") + "'";
+
+          export default function (pi: ExtensionAPI) {
+            if (!process.env.TMUX) return;
+
+            pi.registerCommand("fork-tmux", {
+              description: "Fork this session into a new tmux window.",
+              async handler(_args, ctx) {
+                await ctx.sessionManager.flush();
+
+                // The tmux server runs outside any sandbox, so relaunch omp the same
+                // way this process was started: jailed wrapper if jailed, else as-is.
+                const sessionId = ctx.sessionManager.getSessionId();
+                const executable = process.env.JAILED
+                  ? "${ompSandboxed}/bin/omp"
+                  : "${pkgs.llm-agents.omp}/bin/omp";
+                const command = quote(executable) + " --fork " + quote(sessionId);
+
+                const created = await pi.exec("tmux", [
+                  "new-window",
+                  "-c",
+                  ctx.cwd,
+                  command,
+                ]);
+                if (created.code !== 0) {
+                  ctx.ui.notify(
+                    "tmux new-window failed: " + created.stderr.trim(),
+                    "error",
+                  );
+                  return;
+                }
+              },
+            });
+          }
+        '';
+      };
+
       "${homeDirectory}/.omp/agent/config.yml".source = yamlFormat.generate "config.yml" {
         setupVersion = 3;
 
