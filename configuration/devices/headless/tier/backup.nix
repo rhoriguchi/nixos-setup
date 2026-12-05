@@ -113,6 +113,21 @@ in
         keep_weekly = 4;
         keep_monthly = 3;
 
+        checks = [
+          {
+            name = "repository";
+            frequency = "1 month";
+          }
+          {
+            name = "archives";
+            frequency = "1 month";
+          }
+          {
+            name = "data";
+            frequency = "3 months";
+          }
+        ];
+
         source_directories = [
           "/mnt/Data/Movies"
           "/mnt/Data/Series"
@@ -163,6 +178,10 @@ in
           {
             name = "repository";
             frequency = "1 week";
+          }
+          {
+            name = "data";
+            frequency = "1 month";
           }
         ];
 
