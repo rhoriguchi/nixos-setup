@@ -21,6 +21,8 @@ in
       fsType = "fuse.bindfs";
       noCheck = true;
       options = [
+        # tmpfiles `d` on the mount point would otherwise chmod the disk root through bindfs
+        "chmod-ignore"
         "perms=0550"
         "map=${
           lib.concatStringsSep ":" [
@@ -37,6 +39,8 @@ in
       fsType = "fuse.bindfs";
       noCheck = true;
       options = [
+        # tmpfiles `d` on the mount point would otherwise chmod the disk root through bindfs
+        "chmod-ignore"
         "perms=0550"
         "map=${
           lib.concatStringsSep ":" [
@@ -53,6 +57,8 @@ in
       fsType = "fuse.bindfs";
       noCheck = true;
       options = [
+        # tmpfiles `d` on the mount point would otherwise chmod the disk root through bindfs
+        "chmod-ignore"
         "perms=0550"
         "map=${
           lib.concatStringsSep ":" [

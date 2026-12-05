@@ -379,8 +379,7 @@ in
       fsType = "fuse.bindfs";
       noCheck = true;
       options = [
-        # tmpfiles `d` on the mount point would otherwise chmod the syncthing
-        # folder root through bindfs, making it read-only for syncthing
+        # tmpfiles `d` on the mount point would otherwise chmod the disk root through bindfs
         "chmod-ignore"
         "map=${
           lib.concatStringsSep ":" [
@@ -397,6 +396,8 @@ in
       fsType = "fuse.bindfs";
       noCheck = true;
       options = [
+        # tmpfiles `d` on the mount point would otherwise chmod the disk root through bindfs
+        "chmod-ignore"
         "map=${
           lib.concatStringsSep ":" [
             "root/${bazarrUserUid}"
@@ -412,6 +413,8 @@ in
       fsType = "fuse.bindfs";
       noCheck = true;
       options = [
+        # tmpfiles `d` on the mount point would otherwise chmod the disk root through bindfs
+        "chmod-ignore"
         "map=${
           lib.concatStringsSep ":" [
             "root/${bazarrUserUid}"

@@ -32,6 +32,10 @@ let
         {
           dir = "disk-Movies";
           device = "/mnt/Data/Movies";
+          options = [
+            # tmpfiles `d` on the mount point would otherwise chmod the disk root through bindfs
+            "chmod-ignore"
+          ];
         }
         {
           dir = "disk-Deluge";
@@ -40,8 +44,7 @@ let
           group = toString config.ids.gids.deluge;
           containerPath = "/mnt/Data/Deluge";
           options = [
-            # tmpfiles `d` on the mount point would otherwise chmod the Deluge
-            # download root through bindfs
+            # tmpfiles `d` on the mount point would otherwise chmod the disk root through bindfs
             "chmod-ignore"
           ];
         }
@@ -79,14 +82,17 @@ let
           user = config.services.syncthing.user;
           group = config.services.syncthing.group;
           options = [
-            # tmpfiles `d` on the mount point would otherwise chmod the syncthing
-            # folder root through bindfs, making it read-only for syncthing
+            # tmpfiles `d` on the mount point would otherwise chmod the disk root through bindfs
             "chmod-ignore"
           ];
         }
         {
           dir = "disk-Series";
           device = "/mnt/Data/Series";
+          options = [
+            # tmpfiles `d` on the mount point would otherwise chmod the disk root through bindfs
+            "chmod-ignore"
+          ];
         }
         {
           dir = "disk-Deluge";
@@ -95,8 +101,7 @@ let
           group = toString config.ids.gids.deluge;
           containerPath = "/mnt/Data/Deluge";
           options = [
-            # tmpfiles `d` on the mount point would otherwise chmod the Deluge
-            # download root through bindfs
+            # tmpfiles `d` on the mount point would otherwise chmod the disk root through bindfs
             "chmod-ignore"
           ];
         }
