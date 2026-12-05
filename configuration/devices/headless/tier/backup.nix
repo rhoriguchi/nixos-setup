@@ -180,20 +180,16 @@ in
         remote_path = "borg-1.4";
 
         source_directories = [
-          "/var/lib/bazarr-anime"
-          "/var/lib/bazarr-series-movies"
           "/var/lib/radarr-anime"
           "/var/lib/radarr-movies"
           "/var/lib/sonarr-anime"
           "/var/lib/sonarr-series"
 
           "/var/lib/private/mealie"
-          "/var/lib/private/prowlarr"
 
           config.services.couchdb.databaseDir
           config.services.home-assistant.configDir
           config.services.loki.dataDir
-          config.services.plex.dataDir
           config.services.syncthing.dataDir
         ];
 
