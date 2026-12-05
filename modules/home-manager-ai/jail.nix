@@ -289,6 +289,8 @@ in
           jail.combinators.time-zone
           jail.combinators.open-urls-in-browser
 
+          (jail.combinators.set-env "JAILED" "1")
+
           mountJailTmp
 
           mountCwd
