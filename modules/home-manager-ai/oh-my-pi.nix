@@ -207,6 +207,34 @@ in
         '';
       };
 
+      "${homeDirectory}/.omp/agent/extensions/tmux-title.ts" = lib.mkIf config.programs.tmux.enable {
+        text = ''
+          import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
+
+          export default function (pi: ExtensionAPI) {
+            const pane = process.env.TMUX_PANE;
+
+            if (!process.env.TMUX || !pane) return;
+
+            const update = async () => {
+              const parts = [...(process.env.JAILED ? ["bwrap"] : []), "omp"];
+              const title = pi.getSessionName()?.replace(/^\S+\s+[A-Z0-9]+:\s+/, "");
+              if (title) parts.push(title);
+
+              await pi.exec("tmux", ["rename-window", "-t", pane, parts.join(":")]);
+            };
+
+            for (const event of [
+              "session_start",
+              "session_switch",
+              "agent_end",
+            ] as const) {
+              pi.on(event, update);
+            }
+          }
+        '';
+      };
+
       "${homeDirectory}/.omp/agent/config.yml".source = yamlFormat.generate "config.yml" {
         setupVersion = 3;
 
