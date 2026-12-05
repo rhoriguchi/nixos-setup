@@ -334,11 +334,11 @@ in
 
       postBuild = ''
         ln -s ${package}/bin/${name} $out/bin/${name}-unwrapped
-        ln -s ${pkgs.runtimeShell} $out/bin/${name}-bwrap
+        ln -s ${pkgs.runtimeShell} $out/bin/bwrap:${name}
 
         rm "$out/bin/${name}"
         substitute "${jailed}/bin/${name}" "$out/bin/${name}" \
-          --replace-fail "#!${pkgs.runtimeShell}" "#!$out/bin/${name}-bwrap"
+          --replace-fail "#!${pkgs.runtimeShell}" "#!$out/bin/bwrap:${name}"
         chmod +x "$out/bin/${name}"
 
         if [ -d "${package}/share" ]; then
