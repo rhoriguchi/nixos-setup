@@ -191,6 +191,13 @@ in
           smol = "anthropic/claude-haiku-5-5";
         };
 
+        modelPresets.private.modelRoles = {
+          default = "ollama/gemma4:12b";
+          commit = "ollama/gemma4:12b";
+          advisor = "ollama/gemma3:1b";
+          smol = "ollama/gemma4:12b";
+        };
+
         skills.customDirectories = [
           "${pkgs.skills.ponytail}/skills"
         ];
