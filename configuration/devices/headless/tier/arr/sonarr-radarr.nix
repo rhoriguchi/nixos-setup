@@ -33,6 +33,18 @@ let
           dir = "disk-Movies";
           device = "/mnt/Data/Movies";
         }
+        {
+          dir = "disk-Deluge";
+          device = "/mnt/Data/Deluge";
+          user = toString config.ids.uids.deluge;
+          group = toString config.ids.gids.deluge;
+          containerPath = "/mnt/Data/Deluge";
+          options = [
+            # tmpfiles `d` on the mount point would otherwise chmod the Deluge
+            # download root through bindfs
+            "chmod-ignore"
+          ];
+        }
       ];
     };
 
@@ -75,6 +87,18 @@ let
         {
           dir = "disk-Series";
           device = "/mnt/Data/Series";
+        }
+        {
+          dir = "disk-Deluge";
+          device = "/mnt/Data/Deluge";
+          user = toString config.ids.uids.deluge;
+          group = toString config.ids.gids.deluge;
+          containerPath = "/mnt/Data/Deluge";
+          options = [
+            # tmpfiles `d` on the mount point would otherwise chmod the Deluge
+            # download root through bindfs
+            "chmod-ignore"
+          ];
         }
       ];
     };
@@ -133,16 +157,14 @@ let
               isReadOnly = false;
               hostPath = "/var/lib/${instance type}";
             };
-
-            "/mnt/Data/Deluge" = {
-              isReadOnly = false;
-              hostPath = "/mnt/Data/Deluge";
-            };
           }
-          // lib.genAttrs (map mountPath bindmounts) (path: {
-            isReadOnly = false;
-            hostPath = path;
-          });
+          // lib.genAttrs' bindmounts (
+            bindmount:
+            lib.nameValuePair (bindmount.containerPath or (mountPath bindmount)) {
+              isReadOnly = false;
+              hostPath = mountPath bindmount;
+            }
+          );
 
           sopsPaths = [
             config.sops.secrets."${name}+services/${name}/apiKey".path
@@ -150,20 +172,6 @@ let
           ];
 
           config = {
-            users = {
-              users = {
-                "${config.services.${name}.user}".extraGroups = [ config.services.deluge.group ];
-
-                "${config.services.deluge.user}" = {
-                  group = config.services.deluge.group;
-                  uid = config.ids.uids.deluge;
-                  home = config.services.deluge.dataDir;
-                };
-              };
-
-              groups.${config.services.deluge.group}.gid = config.ids.gids.deluge;
-            };
-
             services = {
               ${name} = {
                 enable = true;
