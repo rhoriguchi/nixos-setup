@@ -6,16 +6,16 @@
 }:
 let
   rootBindmountDir = "/mnt/bindmount/plex";
-  bindmountDir1 = "${rootBindmountDir}/sync-Series";
-  bindmountDir2 = "${rootBindmountDir}/disk-Movies";
-  bindmountDir3 = "${rootBindmountDir}/disk-Series";
+  syncSeriesBindmountDir = "${rootBindmountDir}/sync-Series";
+  diskMoviesBindmountDir = "${rootBindmountDir}/disk-Movies";
+  diskSeriesBindmountDir = "${rootBindmountDir}/disk-Series";
 in
 {
   imports = [ ./tautulli.nix ];
 
   system.fsPackages = [ pkgs.bindfs ];
   fileSystems = {
-    "${bindmountDir1}" = {
+    "${syncSeriesBindmountDir}" = {
       depends = [ config.services.syncthing.dataDir ];
       device = "${config.services.syncthing.dataDir}/Series";
       fsType = "fuse.bindfs";
@@ -31,7 +31,7 @@ in
       ];
     };
 
-    "${bindmountDir2}" = {
+    "${diskMoviesBindmountDir}" = {
       depends = [ "/mnt/Data/Movies" ];
       device = "/mnt/Data/Movies";
       fsType = "fuse.bindfs";
@@ -47,7 +47,7 @@ in
       ];
     };
 
-    "${bindmountDir3}" = {
+    "${diskSeriesBindmountDir}" = {
       depends = [ "/mnt/Data/Series" ];
       device = "/mnt/Data/Series";
       fsType = "fuse.bindfs";
@@ -66,9 +66,9 @@ in
 
   systemd.tmpfiles.rules = [
     "d ${rootBindmountDir} 0550 ${config.services.plex.user} ${config.services.plex.group}"
-    "d ${bindmountDir1} 0550 ${config.services.plex.user} ${config.services.plex.group}"
-    "d ${bindmountDir2} 0550 ${config.services.plex.user} ${config.services.plex.group}"
-    "d ${bindmountDir3} 0550 ${config.services.plex.user} ${config.services.plex.group}"
+    "d ${syncSeriesBindmountDir} 0550 ${config.services.plex.user} ${config.services.plex.group}"
+    "d ${diskMoviesBindmountDir} 0550 ${config.services.plex.user} ${config.services.plex.group}"
+    "d ${diskSeriesBindmountDir} 0550 ${config.services.plex.user} ${config.services.plex.group}"
   ];
 
   services.plex = {

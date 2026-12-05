@@ -7,9 +7,9 @@
 }:
 let
   rootBindmountDir = "/mnt/bindmount/jellyfin";
-  bindmountDir1 = "${rootBindmountDir}/sync-Series";
-  bindmountDir2 = "${rootBindmountDir}/disk-Movies";
-  bindmountDir3 = "${rootBindmountDir}/disk-Series";
+  syncSeriesBindmountDir = "${rootBindmountDir}/sync-Series";
+  diskMoviesBindmountDir = "${rootBindmountDir}/disk-Movies";
+  diskSeriesBindmountDir = "${rootBindmountDir}/disk-Series";
 
   autheliaUsers = import (
     libCustom.relativeToRoot "configuration/devices/headless/tier/authelia/users.nix"
@@ -73,7 +73,7 @@ in
 
   system.fsPackages = [ pkgs.bindfs ];
   fileSystems = {
-    "${bindmountDir1}" = {
+    "${syncSeriesBindmountDir}" = {
       depends = [ config.services.syncthing.dataDir ];
       device = "${config.services.syncthing.dataDir}/Series";
       fsType = "fuse.bindfs";
@@ -89,7 +89,7 @@ in
       ];
     };
 
-    "${bindmountDir2}" = {
+    "${diskMoviesBindmountDir}" = {
       depends = [ "/mnt/Data/Movies" ];
       device = "/mnt/Data/Movies";
       fsType = "fuse.bindfs";
@@ -105,7 +105,7 @@ in
       ];
     };
 
-    "${bindmountDir3}" = {
+    "${diskSeriesBindmountDir}" = {
       depends = [ "/mnt/Data/Series" ];
       device = "/mnt/Data/Series";
       fsType = "fuse.bindfs";
@@ -124,9 +124,9 @@ in
 
   systemd.tmpfiles.rules = [
     "d ${rootBindmountDir} 0550 ${config.services.jellyfin.user} ${config.services.jellyfin.group}"
-    "d ${bindmountDir1} 0550 ${config.services.jellyfin.user} ${config.services.jellyfin.group}"
-    "d ${bindmountDir2} 0550 ${config.services.jellyfin.user} ${config.services.jellyfin.group}"
-    "d ${bindmountDir3} 0550 ${config.services.jellyfin.user} ${config.services.jellyfin.group}"
+    "d ${syncSeriesBindmountDir} 0550 ${config.services.jellyfin.user} ${config.services.jellyfin.group}"
+    "d ${diskMoviesBindmountDir} 0550 ${config.services.jellyfin.user} ${config.services.jellyfin.group}"
+    "d ${diskSeriesBindmountDir} 0550 ${config.services.jellyfin.user} ${config.services.jellyfin.group}"
   ];
 
   services = {
@@ -248,13 +248,13 @@ in
             "Movies" = {
               contentType = "movies";
               pathInfos = [
-                "${bindmountDir2}/Movies"
+                "${diskMoviesBindmountDir}/Movies"
               ];
             };
             "Anime Movies" = {
               contentType = "movies";
               pathInfos = [
-                "${bindmountDir2}/Anime"
+                "${diskMoviesBindmountDir}/Anime"
               ];
 
               typeOptions.Movie = {
@@ -276,15 +276,15 @@ in
             "TV Shows" = {
               contentType = "tvshows";
               pathInfos = [
-                "${bindmountDir1}/Tv Shows"
-                "${bindmountDir3}/Tv Shows"
+                "${syncSeriesBindmountDir}/Tv Shows"
+                "${diskSeriesBindmountDir}/Tv Shows"
               ];
             };
             "Anime" = {
               contentType = "tvshows";
               pathInfos = [
-                "${bindmountDir1}/Anime"
-                "${bindmountDir3}/Anime"
+                "${syncSeriesBindmountDir}/Anime"
+                "${diskSeriesBindmountDir}/Anime"
               ];
 
               typeOptions = {

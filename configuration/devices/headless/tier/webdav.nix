@@ -6,11 +6,11 @@
 }:
 let
   rootBindmountDir = "/mnt/bindmount/webdav";
-  bindmountDir = "${rootBindmountDir}/sync-Signal-backup";
+  syncSignalBackupBindmountDir = "${rootBindmountDir}/sync-Signal-backup";
 in
 {
   system.fsPackages = [ pkgs.bindfs ];
-  fileSystems.${bindmountDir} = {
+  fileSystems.${syncSignalBackupBindmountDir} = {
     depends = [ config.services.syncthing.dataDir ];
     device = "${config.services.syncthing.dataDir}/Storage/Signal backup";
     fsType = "fuse.bindfs";
@@ -30,7 +30,7 @@ in
 
   systemd.tmpfiles.rules = [
     "d ${rootBindmountDir} 0750 ${config.services.webdav.user} ${config.services.webdav.group}"
-    "d ${bindmountDir} 0750 ${config.services.webdav.user} ${config.services.webdav.group}"
+    "d ${syncSignalBackupBindmountDir} 0750 ${config.services.webdav.user} ${config.services.webdav.group}"
   ];
 
   sops = {
@@ -57,7 +57,7 @@ in
 
         behindProxy = true;
 
-        directory = bindmountDir;
+        directory = syncSignalBackupBindmountDir;
         permissions = "CRUD";
 
         users = [

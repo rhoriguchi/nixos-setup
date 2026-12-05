@@ -9,9 +9,9 @@ let
   bazarrGid = 361;
 
   rootBindmountDir = "/mnt/bindmount/bazarr";
-  bindmountDir1 = "${rootBindmountDir}/sync-series";
-  bindmountDir2 = "${rootBindmountDir}/disk-series";
-  bindmountDir3 = "${rootBindmountDir}/disk-movies";
+  syncSeriesBindmountDir = "${rootBindmountDir}/sync-series";
+  diskSeriesBindmountDir = "${rootBindmountDir}/disk-series";
+  diskMoviesBindmountDir = "${rootBindmountDir}/disk-movies";
 
   # https://github.com/jellyfin/jellyfin/blob/v12.2/Emby.Server.Implementations/Library/LibraryManager.cs#L792-L819
   # https://github.com/jellyfin/jellyfin/blob/v12.2/MediaBrowser.Common/Extensions/BaseExtensions.cs#L30-L35
@@ -92,19 +92,19 @@ let
           hostPath = "/var/lib/bazarr-${type}";
         };
 
-        "${bindmountDir1}" = {
+        "${syncSeriesBindmountDir}" = {
           isReadOnly = false;
-          hostPath = bindmountDir1;
+          hostPath = syncSeriesBindmountDir;
         };
 
-        "${bindmountDir2}" = {
+        "${diskSeriesBindmountDir}" = {
           isReadOnly = false;
-          hostPath = bindmountDir2;
+          hostPath = diskSeriesBindmountDir;
         };
 
-        "${bindmountDir3}" = {
+        "${diskMoviesBindmountDir}" = {
           isReadOnly = false;
-          hostPath = bindmountDir3;
+          hostPath = diskMoviesBindmountDir;
         };
       };
 
@@ -187,18 +187,18 @@ let
                 path_mappings = [
                   [
                     "/mnt/bindmount/sonarr/sync-Series"
-                    bindmountDir1
+                    syncSeriesBindmountDir
                   ]
                   [
                     "/mnt/bindmount/sonarr/disk-Series"
-                    bindmountDir2
+                    diskSeriesBindmountDir
                   ]
                 ];
 
                 path_mappings_movie = [
                   [
                     "/mnt/bindmount/radarr/disk-Movies"
-                    bindmountDir3
+                    diskMoviesBindmountDir
                   ]
                 ];
 
@@ -373,7 +373,7 @@ in
 
   system.fsPackages = [ pkgs.bindfs ];
   fileSystems = {
-    "${bindmountDir1}" = {
+    "${syncSeriesBindmountDir}" = {
       depends = [ config.services.syncthing.dataDir ];
       device = "${config.services.syncthing.dataDir}/Series";
       fsType = "fuse.bindfs";
@@ -391,7 +391,7 @@ in
       ];
     };
 
-    "${bindmountDir2}" = {
+    "${diskSeriesBindmountDir}" = {
       depends = [ "/mnt/Data/Series" ];
       device = "/mnt/Data/Series";
       fsType = "fuse.bindfs";
@@ -406,7 +406,7 @@ in
       ];
     };
 
-    "${bindmountDir3}" = {
+    "${diskMoviesBindmountDir}" = {
       depends = [ "/mnt/Data/Movies" ];
       device = "/mnt/Data/Movies";
       fsType = "fuse.bindfs";
@@ -427,9 +427,9 @@ in
     "d /var/lib/bazarr-series-movies 0750 ${bazarrUserUid} ${bazarrGroupGid}"
 
     "d ${rootBindmountDir} 0550 ${bazarrUserUid} ${bazarrGroupGid}"
-    "d ${bindmountDir1} 0550 ${bazarrUserUid} ${bazarrGroupGid}"
-    "d ${bindmountDir2} 0550 ${bazarrUserUid} ${bazarrGroupGid}"
-    "d ${bindmountDir3} 0550 ${bazarrUserUid} ${bazarrGroupGid}"
+    "d ${syncSeriesBindmountDir} 0550 ${bazarrUserUid} ${bazarrGroupGid}"
+    "d ${diskSeriesBindmountDir} 0550 ${bazarrUserUid} ${bazarrGroupGid}"
+    "d ${diskMoviesBindmountDir} 0550 ${bazarrUserUid} ${bazarrGroupGid}"
   ];
 
   containers = {

@@ -8,7 +8,7 @@ let
   containerCfg = config.containers.tvtracktime-application.config;
 
   rootBindmountDir = "/mnt/bindmount/tvtracktime";
-  bindmountDir = "${rootBindmountDir}/seaweedfs";
+  seaweedfsBindmountDir = "${rootBindmountDir}/seaweedfs";
 
   version = "1.3.11";
 in
@@ -190,7 +190,7 @@ in
   };
 
   system.fsPackages = [ pkgs.bindfs ];
-  fileSystems.${bindmountDir} = {
+  fileSystems.${seaweedfsBindmountDir} = {
     depends = [ "/var/lib/tvtracktime-seaweedfs" ];
     device = "/var/lib/tvtracktime-seaweedfs";
     fsType = "fuse.bindfs";
@@ -205,7 +205,7 @@ in
     "d /var/lib/tvtracktime-seaweedfs 0750 root root"
 
     "d ${rootBindmountDir} 0750 root root"
-    "d ${bindmountDir} 0750 root root"
+    "d ${seaweedfsBindmountDir} 0750 root root"
   ];
 
   services.custom-netdata.extraGoCollectors."go.d/s3check.conf" =
@@ -248,7 +248,7 @@ in
 
       "/var/lib/seaweedfs" = {
         isReadOnly = false;
-        hostPath = bindmountDir;
+        hostPath = seaweedfsBindmountDir;
       };
     };
 
