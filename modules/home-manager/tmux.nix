@@ -73,6 +73,10 @@ in
 
         unbind C
 
+        set -s extended-keys on
+        set -s extended-keys-format csi-u
+        set -as terminal-features 'xterm*:extkeys'
+
         set -g clock-mode-colour '${colors.normal.accent}'
         set -g copy-mode-current-match-style bg=magenta,fg=black
         set -g copy-mode-match-style bg=cyan,fg=black
