@@ -194,6 +194,7 @@ in
                   ctx.cwd,
                   command,
                 ]);
+
                 if (created.code !== 0) {
                   ctx.ui.notify(
                     "tmux new-window failed: " + created.stderr.trim(),
@@ -231,6 +232,52 @@ in
             ] as const) {
               pi.on(event, update);
             }
+          }
+        '';
+      };
+
+      "${homeDirectory}/.omp/agent/extensions/unwrap.ts" = lib.mkIf config.programs.tmux.enable {
+        text = ''
+          import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
+
+          const quote = (value: string) => "'" + value.replaceAll("'", "'\\'''") + "'";
+
+          export default function (pi: ExtensionAPI) {
+            if (!process.env.TMUX) return;
+
+            pi.registerCommand("unwrap", {
+              description: "Relaunch this session unjailed in the same tmux pane.",
+              async handler(_args, ctx) {
+                if (!process.env.JAILED) return;
+
+                const pane = process.env.TMUX_PANE;
+                if (!pane) return;
+
+                await ctx.sessionManager.flush();
+
+                const command =
+                  quote("${pkgs.llm-agents.omp}/bin/omp") +
+                  " --resume " +
+                  quote(ctx.sessionManager.getSessionId());
+
+                const respawned = await pi.exec("tmux", [
+                  "respawn-pane",
+                  "-k",
+                  "-t",
+                  pane,
+                  "-c",
+                  ctx.cwd,
+                  command,
+                ]);
+
+                if (respawned.code !== 0) {
+                  ctx.ui.notify(
+                    "tmux respawn-pane failed: " + respawned.stderr.trim(),
+                    "error",
+                  );
+                }
+              },
+            });
           }
         '';
       };
