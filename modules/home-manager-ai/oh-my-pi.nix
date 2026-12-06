@@ -232,6 +232,17 @@ in
             ] as const) {
               pi.on(event, update);
             }
+
+            pi.on("session_shutdown", async () => {
+              await pi.exec("tmux", [
+                "set-option",
+                "-w",
+                "-t",
+                pane,
+                "automatic-rename",
+                "on",
+              ]);
+            });
           }
         '';
       };
