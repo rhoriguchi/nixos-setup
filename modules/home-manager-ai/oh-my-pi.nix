@@ -172,6 +172,9 @@ in
 
           const quote = (value: string) => "'" + value.replaceAll("'", "'\\'''") + "'";
 
+          const omp = "${pkgs.llm-agents.omp}/bin/omp";
+          const tmux = "${config.programs.tmux.package}/bin/tmux";
+
           export default function (pi: ExtensionAPI) {
             if (!process.env.TMUX) return;
 
@@ -185,10 +188,10 @@ in
                 const sessionId = ctx.sessionManager.getSessionId();
                 const executable = process.env.JAILED
                   ? "${ompSandboxed}/bin/omp"
-                  : "${pkgs.llm-agents.omp}/bin/omp";
+                  : omp;
                 const command = quote(executable) + " --fork " + quote(sessionId);
 
-                const created = await pi.exec("tmux", [
+                const created = await pi.exec(tmux, [
                   "new-window",
                   "-c",
                   ctx.cwd,
@@ -212,6 +215,8 @@ in
         text = ''
           import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 
+          const tmux = "${config.programs.tmux.package}/bin/tmux";
+
           export default function (pi: ExtensionAPI) {
             const pane = process.env.TMUX_PANE;
 
@@ -222,7 +227,7 @@ in
               const title = pi.getSessionName()?.replace(/^\S+\s+[A-Z0-9]+:\s+/, "");
               if (title) parts.push(title);
 
-              await pi.exec("tmux", ["rename-window", "-t", pane, parts.join(":")]);
+              await pi.exec(tmux, ["rename-window", "-t", pane, parts.join(":")]);
             };
 
             for (const event of [
@@ -234,7 +239,7 @@ in
             }
 
             pi.on("session_shutdown", async () => {
-              await pi.exec("tmux", [
+              await pi.exec(tmux, [
                 "set-option",
                 "-w",
                 "-t",
@@ -253,6 +258,9 @@ in
 
           const quote = (value: string) => "'" + value.replaceAll("'", "'\\'''") + "'";
 
+          const omp = "${pkgs.llm-agents.omp}/bin/omp";
+          const tmux = "${config.programs.tmux.package}/bin/tmux";
+
           export default function (pi: ExtensionAPI) {
             if (!process.env.TMUX) return;
 
@@ -267,11 +275,9 @@ in
                 await ctx.sessionManager.flush();
 
                 const command =
-                  quote("${pkgs.llm-agents.omp}/bin/omp") +
-                  " --resume " +
-                  quote(ctx.sessionManager.getSessionId());
+                  quote(omp) + " --resume " + quote(ctx.sessionManager.getSessionId());
 
-                const respawned = await pi.exec("tmux", [
+                const respawned = await pi.exec(tmux, [
                   "respawn-pane",
                   "-k",
                   "-t",
