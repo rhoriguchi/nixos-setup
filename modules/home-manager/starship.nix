@@ -3,6 +3,12 @@
   programs.starship = {
     enable = true;
 
+    enableBashIntegration = true;
+    enableFishIntegration = true;
+    enableIonIntegration = true;
+    enableNushellIntegration = true;
+    enableZshIntegration = true;
+
     settings = {
       add_newline = false;
       scan_timeout = 10;

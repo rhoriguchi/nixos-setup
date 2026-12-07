@@ -27,6 +27,7 @@
 
       enableBashIntegration = true;
       enableFishIntegration = true;
+      enableNushellIntegration = true;
       enableZshIntegration = true;
 
       clearDefaultKeybinds = true;
