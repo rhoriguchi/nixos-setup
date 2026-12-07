@@ -3,6 +3,7 @@
   headful = ./headful.nix;
   headless = ./headless.nix;
 
+  ai-jail = ./ai-jail.nix;
   alloy = ./alloy;
   android-emulator = ./android-emulator.nix;
   authelia = ./authelia.nix;
