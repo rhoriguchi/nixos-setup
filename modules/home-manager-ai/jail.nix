@@ -11,6 +11,8 @@ let
 
   jail = libJail.init pkgs;
 
+  aiJailContainerEnabled = lib.hasAttr "ai-jail" osConfig.containers;
+
   sharedPkgs = [
     config.programs.git.package
     osConfig.nix.package
@@ -66,6 +68,10 @@ let
   ++ lib.optionals osConfig.services.postgresql.enable [
     osConfig.services.postgresql.package
     pkgs.pgformatter
+  ]
+  ++ lib.optionals aiJailContainerEnabled [
+    pkgs.docker-client
+    pkgs.docker-compose
   ];
 
   mountCwd = jail.combinators.add-runtime ''
@@ -118,6 +124,12 @@ let
         - Use `git`, with your SSH agent and GPG agent forwarded, so signed commits/tags and SSH remotes work normally.
         - Use `ssh` directly; your SSH agent and `~/.ssh/config`/`known_hosts` are forwarded, so every host listed below is reachable out of the box.
         ${lib.optionalString config.programs.gh.enable "- Use `gh` (GitHub CLI); it is pre-authenticated if the host has it configured."}
+        ${lib.optionalString aiJailContainerEnabled ''
+          - Use `docker` and `docker-compose`; they talk to an isolated container engine
+            running in a dedicated container (not the host's). Images pulled there are
+            expected to be cached across sandbox runs. Bind-mount paths in
+            `docker run -v`/compose are resolved inside that engine's container, so
+            sandbox files (including the project directory) are likely not mountable.''}
         - Use package-manager caches (pip/uv, poetry, npm, yarn, Maven) that persist across sandbox runs.
 
         ## What you can NOT do
@@ -265,6 +277,15 @@ let
     (jail.combinators.try-readwrite "${config.xdg.cacheHome}/nix")
   ];
 
+  forwardDocker =
+    let
+      dockerSocket = lib.head osConfig.containers.ai-jail.config.virtualisation.docker.listenOptions;
+    in
+    jail.combinators.compose [
+      (jail.combinators.set-env "DOCKER_HOST" "unix://${dockerSocket}")
+      (jail.combinators.try-readwrite (dirOf dockerSocket))
+    ];
+
   mountJailTmp = jail.combinators.add-runtime ''
     RUNTIME_ARGS+=(--bind "$(mktemp -d)" /tmp)
   '';
@@ -325,6 +346,7 @@ in
           (jail.combinators.add-pkg-deps allPkgs)
         ]
         ++ lib.optional config.programs.gh.enable forwardGh
+        ++ lib.optional aiJailContainerEnabled forwardDocker
         ++ extraPermissions
       );
     in

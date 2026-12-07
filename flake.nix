@@ -278,6 +278,7 @@
 
                   self.nixosModules.profiles.headful
 
+                  self.nixosModules.profiles.ai-jail
                   self.nixosModules.profiles.hyprland
                   self.nixosModules.profiles.java
                   self.nixosModules.profiles.javascript
