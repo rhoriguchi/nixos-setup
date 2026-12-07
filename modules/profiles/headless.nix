@@ -6,7 +6,6 @@
     ./alloy
     ./authelia.nix
     ./chrony.nix
-    ./container-auto-prune
     ./containers
     ./fail2ban
     ./grafana.nix
@@ -14,5 +13,6 @@
     ./loki.nix
     ./netdata
     ./nginx.nix
+    ./oci-container-auto-prune
   ];
 }

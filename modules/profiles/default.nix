@@ -8,7 +8,6 @@
   authelia = ./authelia.nix;
   bluetooth = ./bluetooth.nix;
   chrony = ./chrony.nix;
-  container-auto-prune = ./container-auto-prune;
   containers = ./containers;
   dconf-editor = ./dconf-editor.nix;
   doas = ./doas.nix;
@@ -45,6 +44,7 @@
   nix-garbage-collection = ./nix-garbage-collection.nix;
   nix-remote-builder-client = ./nix-remote-builder-client.nix;
   nvd = ./nvd.nix;
+  oci-container-auto-prune = ./oci-container-auto-prune;
   peripherals = ./peripherals.nix;
   podman = ./podman.nix;
   printing = ./printing.nix;
