@@ -6,6 +6,8 @@
   ...
 }:
 let
+  kokoroPort = 8880;
+
   rootBindmountDir = "/mnt/bindmount/bookorbit";
   syncBooksBindmountDir = "${rootBindmountDir}/sync-Books";
   diskDelugeBindmountDir = "${rootBindmountDir}/disk-Deluge";
@@ -161,12 +163,29 @@ let
                 ];
               }
             ];
+
+            ttsProvider = lib.toJSON {
+              name = "Kokoro";
+              baseUrl = "http://127.0.0.1:${toString kokoroPort}/v1";
+              defaultModel = "kokoro";
+              supportsVoiceDiscovery = true;
+            };
           }
         )
       );
 in
 {
+  assertions = [
+    {
+      assertion = lib.elem "nvidia" config.services.xserver.videoDrivers;
+      message = "Kokoro requires the nvidia video driver";
+    }
+  ];
+
   system.fsPackages = [ pkgs.bindfs ];
+
+  hardware.nvidia-container-toolkit.enable = true;
+
   fileSystems = {
     ${syncBooksBindmountDir} = {
       depends = [ config.services.syncthing.dataDir ];
@@ -217,6 +236,7 @@ in
           config.systemd.services.prowlarr.name
           config.systemd.services.declarr.name
           config.systemd.services."container@deluge".name
+          "${config.virtualisation.oci-containers.containers.kokoro.serviceName}.service"
         ];
       in
       {
@@ -270,6 +290,23 @@ in
       '';
 
       restartUnits = [ config.systemd.services.bookorbit.name ];
+    };
+  };
+
+  # https://github.com/remsky/Kokoro-FastAPI
+  virtualisation.oci-containers.containers.kokoro = {
+    image = "ghcr.io/remsky/kokoro-fastapi-gpu:v0.10.0";
+
+    devices = [ "nvidia.com/gpu=all" ];
+
+    ports = [ "127.0.0.1:${toString kokoroPort}:${toString kokoroPort}" ];
+
+    environment = {
+      TZ = config.time.timeZone;
+
+      PORT = toString kokoroPort;
+
+      API_LOG_LEVEL = "INFO";
     };
   };
 

@@ -39,6 +39,10 @@ BOOK_SOURCES = json.loads(r"""@bookSources@""")
 # Create payloads of /admin/download-clients.
 DOWNLOAD_CLIENTS = json.loads(r"""@downloadClients@""")
 
+# Create payload of /tts/admin/providers: name, baseUrl, defaultModel,
+# supportsVoiceDiscovery.
+TTS_PROVIDER = json.loads(r"""@ttsProvider@""")
+
 REQUESTER_PERMISSION = "@requesterPermission@"
 DEFAULT_EBOOK_LIBRARY = "@defaultEbookLibrary@"
 
@@ -336,6 +340,25 @@ class BookOrbitClient(object):
             )
         response.raise_for_status()
 
+    def apply_tts_provider(self, provider):
+        url = f"{self._base_url}/tts/admin/providers"
+
+        response = self._session.get(url)
+        response.raise_for_status()
+
+        existing = next(
+            (item for item in response.json() if item["name"] == provider["name"]),
+            None,
+        )
+
+        if existing is None:
+            response = self._session.post(url, json=provider)
+        else:
+            response = self._session.put(
+                f"{url}/{existing['id']}", json=provider | {"enabled": True}
+            )
+        response.raise_for_status()
+
     def set_default_ebook_destination(self, library_name):
         response = self._session.get(f"{self._base_url}/libraries")
         response.raise_for_status()
@@ -517,6 +540,8 @@ def main():
 
     for download_client in DOWNLOAD_CLIENTS:
         client.apply_download_client(download_client)
+
+    client.apply_tts_provider(TTS_PROVIDER)
 
     client.set_default_ebook_destination(DEFAULT_EBOOK_LIBRARY)
 
