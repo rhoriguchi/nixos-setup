@@ -397,6 +397,38 @@ class BookOrbitClient(object):
             )
             response.raise_for_status()
 
+    def grant_admin_library_editor(self, usernames, library_names):
+        response = self._session.get(f"{self._base_url}/users")
+        response.raise_for_status()
+        users = {user["username"].lower(): user for user in response.json()["users"]}
+
+        response = self._session.get(f"{self._base_url}/libraries")
+        response.raise_for_status()
+        library_ids = [item["id"] for item in response.json() if item["name"] in library_names]
+
+        for library_id in library_ids:
+            url = f"{self._base_url}/libraries/{library_id}/access"
+
+            response = self._session.get(url)
+            response.raise_for_status()
+            levels = {item["userId"]: item["accessLevel"] for item in response.json()}
+
+            for username in usernames:
+                user = users.get(username.lower())
+
+                # grant_admin_permissions already reports users that have not signed in yet
+                if user is None or user["isSuperuser"]:
+                    continue
+
+                # never downgrade an owner
+                if levels.get(user["id"]) in ("editor", "owner"):
+                    continue
+
+                response = self._session.post(
+                    url, json={"userId": user["id"], "accessLevel": "editor"}
+                )
+                response.raise_for_status()
+
 
 def main():
     client = BookOrbitClient(BASE_URL)
@@ -434,6 +466,10 @@ def main():
     client.grant_permission(REQUESTER_PERMISSION)
 
     client.grant_admin_permissions(ADMIN_USERNAMES, ADMIN_PERMISSIONS)
+
+    client.grant_admin_library_editor(
+        ADMIN_USERNAMES, [library["name"] for library in LIBRARIES]
+    )
 
 
 if __name__ == "__main__":
