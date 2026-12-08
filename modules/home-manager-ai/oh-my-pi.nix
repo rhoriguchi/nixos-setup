@@ -299,6 +299,57 @@ in
         '';
       };
 
+      "${homeDirectory}/.omp/agent/extensions/private-judge-off.ts".text = ''
+        import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
+        import { getModelPreset } from "@oh-my-pi/pi-coding-agent/config/model-presets";
+        import { lookup } from "@oh-my-pi/pi-coding-agent/config/registry";
+
+        export default function (pi: ExtensionAPI) {
+          const noJudge = lookup("models.noJudge");
+
+          let applied = false;
+
+          const isPrivate = () => {
+            const privatePreset = getModelPreset(pi.pi.settings, "private");
+            if (privatePreset.kind !== "found") return false;
+
+            const activeRoles = pi.pi.settings.getModelRoles();
+
+            return Object.entries(privatePreset.preset.modelRoles).every(
+              ([role, model]) => role === "judge" || activeRoles[role] === model,
+            );
+          };
+
+          const sync = () => {
+            if (!noJudge) return;
+
+            if (isPrivate()) {
+              if (!applied) {
+                if (noJudge.provenance(pi.pi.settings) === "runtime") return;
+
+                noJudge.override(pi.pi.settings, true);
+                applied = true;
+              }
+            } else if (applied) {
+              noJudge.clearOverride(pi.pi.settings);
+              applied = false;
+            }
+          };
+
+          pi.on("session_start", async (_event, ctx) => {
+            if (!noJudge) {
+              ctx.ui.notify("private-judge-off: models.noJudge not found", "error");
+              return;
+            }
+
+            sync();
+          });
+          pi.on("input", async () => sync());
+          pi.on("before_agent_start", async () => sync());
+          pi.on("turn_start", async () => sync());
+        }
+      '';
+
       "${homeDirectory}/.omp/agent/config.yml".source = yamlFormat.generate "config.yml" {
         setupVersion = 3;
 
@@ -311,6 +362,7 @@ in
         display.showTokenUsage = true;
         github.enabled = true;
         startup.checkUpdate = false;
+        retry.fallbackChains.judge = [ ];
 
         compaction.handoffSaveToDisk = true;
 
@@ -332,13 +384,21 @@ in
           commit = "anthropic/claude-haiku-5-5";
           advisor = "anthropic/claude-haiku-5-5";
           smol = "anthropic/claude-haiku-5-5";
+
+          judge = "typesafe/jev-latest";
         };
 
-        modelPresets.private.modelRoles = {
-          default = "ollama/gemma4:12b";
-          commit = "ollama/gemma4:12b";
-          advisor = "ollama/gemma3:1b";
-          smol = "ollama/gemma4:12b";
+        modelPresets.private = {
+          defaultThinkingLevel = "medium";
+
+          modelRoles = {
+            default = "ollama/gemma4:12b";
+            commit = "ollama/gemma4:12b";
+            advisor = "ollama/gemma3:1b";
+            smol = "ollama/gemma4:12b";
+
+            judge = "ollama/gemma4:12b";
+          };
         };
 
         skills.customDirectories = [
