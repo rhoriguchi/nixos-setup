@@ -247,6 +247,18 @@ class BookOrbitClient(object):
         response = self._session.put(url, json=config)
         response.raise_for_status()
 
+    def enable_author_enrichment(self):
+        url = f"{self._base_url}/authors/enrichment/config"
+
+        response = self._session.get(url)
+        response.raise_for_status()
+
+        config = response.json()
+        config.update(enabled=True, triggerOnImport=True)
+
+        response = self._session.put(url, json=config)
+        response.raise_for_status()
+
     def apply_indexer_manager(self, manager, api_key, book_sources):
         url = f"{self._base_url}/admin/request-indexer-managers"
 
@@ -304,7 +316,11 @@ class BookOrbitClient(object):
         response.raise_for_status()
 
         existing = next(
-            (item for item in response.json()["clients"] if item["name"] == client["name"]),
+            (
+                item
+                for item in response.json()["clients"]
+                if item["name"] == client["name"]
+            ),
             None,
         )
 
@@ -314,7 +330,9 @@ class BookOrbitClient(object):
             # The update payload rejects the adapter type
             response = self._session.put(
                 f"{url}/{existing['id']}",
-                json={key: value for key, value in client.items() if key != "adapterType"},
+                json={
+                    key: value for key, value in client.items() if key != "adapterType"
+                },
             )
         response.raise_for_status()
 
@@ -331,7 +349,11 @@ class BookOrbitClient(object):
         # No folder means the first folder of the library
         response = self._session.put(
             f"{self._base_url}/admin/book-request-automation",
-            json={"destinations": {"ebook": {"libraryId": library["id"], "folderId": None}}},
+            json={
+                "destinations": {
+                    "ebook": {"libraryId": library["id"], "folderId": None}
+                }
+            },
         )
         response.raise_for_status()
 
@@ -360,7 +382,9 @@ class BookOrbitClient(object):
 
             if user is None:
                 # BookOrbit creates the account on first OIDC login
-                print(f"bookorbit-setup: {username} has not signed in yet; restart bookorbit-setup after the first login to grant admin permissions")
+                print(
+                    f"bookorbit-setup: {username} has not signed in yet; restart bookorbit-setup after the first login to grant admin permissions"
+                )
                 continue
 
             if user["isSuperuser"] or set(permissions) <= set(user["permissions"]):
@@ -397,6 +421,8 @@ def main():
     client.grant_library_access([library["name"] for library in LIBRARIES])
 
     client.enable_metadata_fetch_on_import()
+
+    client.enable_author_enrichment()
 
     client.apply_indexer_manager(INDEXER_MANAGER, PROWLARR_API_KEY, BOOK_SOURCES)
 
