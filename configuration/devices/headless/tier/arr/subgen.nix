@@ -20,15 +20,25 @@ in
     "d ${dataDir}/models 0755 root root"
   ];
 
+  systemd.services.${config.virtualisation.oci-containers.containers.subgen.serviceName} =
+    let
+      bazarrUnits = [
+        config.systemd.services."container@bazarr-anime".name
+        config.systemd.services."container@bazarr-series-movies".name
+      ];
+    in
+    {
+      wants = bazarrUnits;
+      after = bazarrUnits;
+    };
+
   # https://hub.docker.com/r/mccloud/subgen
   virtualisation.oci-containers.containers.subgen = {
     image = "docker.io/mccloud/subgen:2026.07.3";
 
     devices = [ "nvidia.com/gpu=all" ];
 
-    extraOptions = [
-      "--network=host"
-    ];
+    ports = [ "${config.containers.bazarr-anime.hostAddress}:${toString port}:${toString port}" ];
 
     volumes = [
       "${dataDir}/models:/subgen/models"
