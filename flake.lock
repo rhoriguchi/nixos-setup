@@ -1,5 +1,22 @@
 {
   "nodes": {
+    "adguardhome": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796666621,
+        "narHash": "sha256-X5MX0eox1P0ZpI7uRytfQX7c6W/2MrBuh5CQepnZFrE=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "2cb8f6fac67df4d575983680abd97a26aa507715",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/598387/head",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "aquamarine": {
       "inputs": {
         "hyprutils": [
@@ -824,6 +841,7 @@
     },
     "local-overlays": {
       "inputs": {
+        "adguardhome": "adguardhome",
         "discord": "discord",
         "easy-floorplan": "easy-floorplan",
         "gamedig": "gamedig",

@@ -7,7 +7,7 @@
 {
   assertions = [
     {
-      assertion = pkgs.adguardhome.schema_version == 34;
+      assertion = pkgs.adguardhome.schema_version == 35;
       message = "AdGuard Home schema version changed.";
     }
   ];
