@@ -429,6 +429,63 @@ class BookOrbitClient(object):
                 )
                 response.raise_for_status()
 
+    def revoke_admin_permissions(self, usernames, permissions, keep):
+        response = self._session.get(f"{self._base_url}/users")
+        response.raise_for_status()
+
+        admins = {username.lower() for username in usernames}
+        revoked = set(permissions) - set(keep)
+
+        for user in response.json()["users"]:
+            if user["isSuperuser"] or user["username"].lower() in admins:
+                continue
+
+            remaining = set(user["permissions"]) - revoked
+            if remaining == set(user["permissions"]):
+                continue
+
+            # The endpoint replaces the whole permission set
+            response = self._session.put(
+                f"{self._base_url}/users/{user['id']}/permissions",
+                json={"permissionNames": sorted(remaining)},
+            )
+            response.raise_for_status()
+
+    def revoke_admin_library_editor(self, usernames, library_names):
+        response = self._session.get(f"{self._base_url}/users")
+        response.raise_for_status()
+        users = {user["id"]: user for user in response.json()["users"]}
+
+        response = self._session.get(f"{self._base_url}/libraries")
+        response.raise_for_status()
+        library_ids = [item["id"] for item in response.json() if item["name"] in library_names]
+
+        admins = {username.lower() for username in usernames}
+
+        for library_id in library_ids:
+            url = f"{self._base_url}/libraries/{library_id}/access"
+
+            response = self._session.get(url)
+            response.raise_for_status()
+
+            for item in response.json():
+                # owners are never downgraded
+                if item["accessLevel"] != "editor":
+                    continue
+
+                user = users.get(item["userId"])
+
+                if user is None or user["isSuperuser"]:
+                    continue
+
+                if user["username"].lower() in admins:
+                    continue
+
+                response = self._session.patch(
+                    f"{url}/{item['userId']}", json={"accessLevel": "viewer"}
+                )
+                response.raise_for_status()
+
 
 def main():
     client = BookOrbitClient(BASE_URL)
@@ -468,6 +525,16 @@ def main():
     client.grant_admin_permissions(ADMIN_USERNAMES, ADMIN_PERMISSIONS)
 
     client.grant_admin_library_editor(
+        ADMIN_USERNAMES, [library["name"] for library in LIBRARIES]
+    )
+
+    client.revoke_admin_permissions(
+        ADMIN_USERNAMES,
+        ADMIN_PERMISSIONS,
+        OIDC_PROVIDER["autoProvision"]["defaultPermissionNames"],
+    )
+
+    client.revoke_admin_library_editor(
         ADMIN_USERNAMES, [library["name"] for library in LIBRARIES]
     )
 
