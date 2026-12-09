@@ -29,26 +29,11 @@ in
       // {
         "services/authelia/oidc/jwks".restartUnits = [ restartUnit ];
 
-        "services/authelia/jwtSecret" = {
-          owner = cfg.user;
-          group = cfg.group;
+        "services/authelia/jwtSecret".restartUnits = [ restartUnit ];
 
-          restartUnits = [ restartUnit ];
-        };
+        "services/authelia/storageEncryptionKey".restartUnits = [ restartUnit ];
 
-        "services/authelia/storageEncryptionKey" = {
-          owner = cfg.user;
-          group = cfg.group;
-
-          restartUnits = [ restartUnit ];
-        };
-
-        "services/authelia/sessionSecret" = {
-          owner = cfg.user;
-          group = cfg.group;
-
-          restartUnits = [ restartUnit ];
-        };
+        "services/authelia/sessionSecret".restartUnits = [ restartUnit ];
       };
 
     templates."services.authelia.users" = {
