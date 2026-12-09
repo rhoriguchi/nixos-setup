@@ -11,6 +11,8 @@ let
   diskMoviesBindmountDir = "${rootBindmountDir}/disk-Movies";
   diskSeriesBindmountDir = "${rootBindmountDir}/disk-Series";
 
+  transcodeDir = "/run/jellyfin/transcode";
+
   autheliaUsers = import (
     libCustom.relativeToRoot "configuration/devices/headless/tier/authelia/users.nix"
   );
@@ -133,6 +135,9 @@ in
     "d ${syncSeriesBindmountDir} 0550 ${config.services.jellyfin.user} ${config.services.jellyfin.group}"
     "d ${diskMoviesBindmountDir} 0550 ${config.services.jellyfin.user} ${config.services.jellyfin.group}"
     "d ${diskSeriesBindmountDir} 0550 ${config.services.jellyfin.user} ${config.services.jellyfin.group}"
+
+    "d /run/jellyfin 0750 ${config.services.jellyfin.user} ${config.services.jellyfin.group}"
+    "d ${transcodeDir} 0750 ${config.services.jellyfin.user} ${config.services.jellyfin.group}"
   ];
 
   services = {
@@ -210,8 +215,14 @@ in
         enableRemoteAccess = false;
       };
 
-      encoding.hardwareAccelerationType =
-        if lib.elem "nvidia" config.services.xserver.videoDrivers then "nvenc" else "none";
+      encoding = {
+        hardwareAccelerationType =
+          if lib.elem "nvidia" config.services.xserver.videoDrivers then "nvenc" else "none";
+
+        transcodingTempPath = transcodeDir;
+        enableSegmentDeletion = true;
+        enableThrottling = true;
+      };
 
       system = {
         serverName = "Jellyfin";
