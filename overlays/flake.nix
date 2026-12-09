@@ -9,16 +9,6 @@
       flake = false;
     };
 
-    discord = {
-      url = "github:NixOS/nixpkgs/pull/596428/head";
-      flake = false;
-    };
-
-    easy-floorplan = {
-      url = "github:NixOS/nixpkgs/pull/591874/head";
-      flake = false;
-    };
-
     gamedig = {
       url = "github:NixOS/nixpkgs/pull/467867/head";
       flake = false;
@@ -31,16 +21,6 @@
 
     ollama-exporter = {
       url = "github:NixOS/nixpkgs/pull/595163/head";
-      flake = false;
-    };
-
-    open-webui = {
-      url = "github:NixOS/nixpkgs/pull/596419/head";
-      flake = false;
-    };
-
-    prowlarr = {
-      url = "github:NixOS/nixpkgs/pull/595233/head";
       flake = false;
     };
 
@@ -60,19 +40,8 @@
             prev.callPackage (import "${inputs.adguardhome}/pkgs/by-name/ad/adguardhome/package.nix")
               { };
 
-          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=596428
-          discord = prev.callPackage (import "${inputs.discord}/pkgs/by-name/di/discord/package.nix") { };
-
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=467867
           gamedig = prev.callPackage (import "${inputs.gamedig}/pkgs/by-name/ga/gamedig/package.nix") { };
-
-          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=591874
-          home-assistant-custom-lovelace-modules = prev.home-assistant-custom-lovelace-modules // {
-            easy-floorplan =
-              prev.callPackage
-                (import "${inputs.easy-floorplan}/pkgs/servers/home-assistant/custom-lovelace-modules/easy-floorplan/package.nix")
-                { };
-          };
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=590575
           netdata = prev.callPackage (import "${inputs.netdata}/pkgs/tools/system/netdata") { };
@@ -81,14 +50,6 @@
           ollama-exporter =
             prev.callPackage (import "${inputs.ollama-exporter}/pkgs/by-name/ol/ollama-exporter/package.nix")
               { };
-
-          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=596419
-          open-webui =
-            prev.callPackage (import "${inputs.open-webui}/pkgs/by-name/op/open-webui/package.nix")
-              { };
-
-          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=595233
-          prowlarr = prev.callPackage (import "${inputs.prowlarr}/pkgs/by-name/pr/prowlarr/package.nix") { };
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=591404
           superfile =
