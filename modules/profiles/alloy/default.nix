@@ -8,6 +8,7 @@
     ./borgmatic.nix
     ./containers.nix
     ./netdata.nix
+    ./nginx.nix
   ];
 
   services.alloy.extraFlags = [ "--disable-reporting" ];
