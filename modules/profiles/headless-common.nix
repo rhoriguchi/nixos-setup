@@ -20,10 +20,14 @@
     };
   };
 
-  # https://docs.kernel.org/next/admin-guide/sysctl/kernel.html
-  boot.kernel.sysctl = {
-    "kernel.panic" = 60;
-    "kernel.panic_on_oops" = 1;
+  boot = {
+    # https://docs.kernel.org/next/admin-guide/sysctl/kernel.html
+    kernel.sysctl = {
+      "kernel.panic" = 60;
+      "kernel.panic_on_oops" = 1;
+    };
+
+    loader.systemd-boot.bootCounting.enable = true;
   };
 
   networking.networkmanager = {
