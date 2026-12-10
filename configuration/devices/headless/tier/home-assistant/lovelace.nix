@@ -365,6 +365,8 @@ in
                 type = "custom:battery-state-card";
                 title = "Battery";
 
+                secondary_info = "";
+
                 filters = { };
 
                 entities = [

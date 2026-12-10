@@ -9,6 +9,11 @@
       flake = false;
     };
 
+    battery-state-card = {
+      url = "github:NixOS/nixpkgs/pull/600430/head";
+      flake = false;
+    };
+
     bookorbit = {
       url = "github:NixOS/nixpkgs/pull/600080/head";
       flake = false;
@@ -55,8 +60,14 @@
             prev.callPackage (import "${inputs.bookorbit}/pkgs/by-name/bo/bookorbit/package.nix")
               { };
 
-          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=600420
           home-assistant-custom-lovelace-modules = prev.home-assistant-custom-lovelace-modules // {
+            # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=600430
+            battery-state-card =
+              prev.callPackage
+                "${inputs.battery-state-card}/pkgs/servers/home-assistant/custom-lovelace-modules/battery-state-card/package.nix"
+                { };
+
+            # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=600420
             easy-floorplan =
               prev.callPackage
                 "${inputs.easy-floorplan}/pkgs/servers/home-assistant/custom-lovelace-modules/easy-floorplan/package.nix"
