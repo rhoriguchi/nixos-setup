@@ -199,6 +199,23 @@
         "type": "github"
       }
     },
+    "easy-floorplan": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796921719,
+        "narHash": "sha256-8m1G2Lzdh/yEXjtq4+e4V7BbiXGNVQX2WYv+ihZ8zC0=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "847bd65ba06ca8193d8838104ba88ab987ee5124",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/600420/head",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "firefox-addons": {
       "inputs": {
         "nixpkgs": [
@@ -826,6 +843,7 @@
       "inputs": {
         "adguardhome": "adguardhome",
         "bookorbit": "bookorbit",
+        "easy-floorplan": "easy-floorplan",
         "gamedig": "gamedig",
         "netdata": "netdata",
         "nixpkgs": [

@@ -14,6 +14,11 @@
       flake = false;
     };
 
+    easy-floorplan = {
+      url = "github:NixOS/nixpkgs/pull/600420/head";
+      flake = false;
+    };
+
     gamedig = {
       url = "github:NixOS/nixpkgs/pull/467867/head";
       flake = false;
@@ -49,6 +54,14 @@
           bookorbit =
             prev.callPackage (import "${inputs.bookorbit}/pkgs/by-name/bo/bookorbit/package.nix")
               { };
+
+          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=600420
+          home-assistant-custom-lovelace-modules = prev.home-assistant-custom-lovelace-modules // {
+            easy-floorplan =
+              prev.callPackage
+                "${inputs.easy-floorplan}/pkgs/servers/home-assistant/custom-lovelace-modules/easy-floorplan/package.nix"
+                { };
+          };
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=467867
           gamedig = prev.callPackage (import "${inputs.gamedig}/pkgs/by-name/ga/gamedig/package.nix") { };
