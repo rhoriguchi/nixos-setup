@@ -361,6 +361,7 @@ in
         advisor.enabled = true;
         display.showTokenUsage = true;
         github.enabled = true;
+        treeFilterMode = "all";
         startup.checkUpdate = false;
         retry.fallbackChains.judge = [ ];
 
