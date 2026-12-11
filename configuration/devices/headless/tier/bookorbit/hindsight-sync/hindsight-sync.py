@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ElementTree
 import zipfile
 from collections import Counter
 from decimal import Decimal
-from hindsight_sync import Hindsight, find_node, load_json, save_json
+from hindsight_sync import Hindsight, load_json, save_json
 from html.parser import HTMLParser
 from urllib.parse import unquote
 
@@ -453,14 +453,8 @@ def prune_series_pages(series_folder_id):
     """Deletes the pages of a series folder that are no longer in SERIES_PAGES, once per run"""
     if series_folder_id in PRUNED_SERIES_FOLDERS:
         return
-    folder = find_node(HINDSIGHT.page_tree(detail="basic"), series_folder_id)
-    for node in (folder or {}).get("children") or []:
-        if node["kind"] == "page" and node["name"] not in SERIES_PAGES:
-            HINDSIGHT.delete_node(node["id"])
-            print(
-                f"deleted {node['name']} page of series folder {series_folder_id}",
-                flush=True,
-            )
+    for name in HINDSIGHT.delete_pages_except(SERIES_PAGES, series_folder_id):
+        print(f"deleted {name} page of series folder {series_folder_id}", flush=True)
     PRUNED_SERIES_FOLDERS.add(series_folder_id)
 
 
@@ -715,6 +709,18 @@ def sync_book(state, state_path, row):
     return "updated" if previous else "added"
 
 
+def prune_folders(state):
+    """Deletes the folders no synced book refers to, which are left by failed or older runs; call only when no book failed, as a book that failed halfway has a folder that is not in the state yet"""
+    folder_ids = {
+        folder_id
+        for book_state in state.values()
+        for folder_id in (book_state.get("folder_id"), book_state.get("series_folder_id"))
+        if folder_id
+    }
+    for name in HINDSIGHT.delete_folders_except(folder_ids):
+        print(f"deleted unused folder '{name}'", flush=True)
+
+
 def main():
     state_path = os.path.join(os.environ["STATE_DIRECTORY"], STATE_FILE)
     state = load_state(state_path)
@@ -729,6 +735,9 @@ def main():
         except Exception as e:
             failures += 1
             print(f"failed to retain book {row[0]}: {e}", file=sys.stderr, flush=True)
+
+    if not failures:
+        prune_folders(state)
 
     print(
         f"sync finished: {len(rows)} books, {outcomes['added']} added, {outcomes['updated']} updated, {removed} removed, {failures} failed",

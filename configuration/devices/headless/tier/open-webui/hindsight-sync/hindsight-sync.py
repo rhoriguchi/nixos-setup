@@ -128,7 +128,10 @@ def profile_source_query(user_name):
 
 def ensure_profile_page(user_name):
     """Creates or updates the page that keeps a profile of the user in the bank of that user, which holds nothing of other users"""
-    _, action = bank_client(user_name).sync_page(
+    client = bank_client(user_name)
+    for name in client.delete_pages_except([PROFILE_PAGE_NAME]):
+        print(f"deleted {name} page of user '{user_name}'", flush=True)
+    _, action = client.sync_page(
         PROFILE_PAGE_NAME,
         profile_source_query(user_name),
         PROFILE_REFRESH_INTERVAL_SECONDS,
