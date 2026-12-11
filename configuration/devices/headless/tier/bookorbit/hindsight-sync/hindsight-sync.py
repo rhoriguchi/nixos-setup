@@ -1,17 +1,16 @@
 import json
 import os
 import posixpath
+import psycopg2
 import re
 import sys
-import zipfile
 import xml.etree.ElementTree as ElementTree
-from decimal import Decimal
+import zipfile
 from collections import Counter
+from decimal import Decimal
+from hindsight_sync import Hindsight, load_json, save_json
 from html.parser import HTMLParser
 from urllib.parse import unquote
-
-import psycopg2
-from hindsight_sync import Hindsight, load_json, save_json
 
 DATABASE_URL = "@databaseUrl@"
 HINDSIGHT_API_URL = "@hindsightApiUrl@"
@@ -36,43 +35,85 @@ IGNORED_TAGS = frozenset("script style head svg".split())
 HEADING_TAGS = frozenset("h1 h2 h3".split())
 
 BOOKS_QUERY = """
-    SELECT b.id, m.title,
-           COALESCE(array_agg(a.name ORDER BY ba.display_order) FILTER (WHERE a.id IS NOT NULL), '{}'),
-           COALESCE((
-             SELECT json_agg(json_build_array(s.id, s.name, s.series_index) ORDER BY s.id)
-             FROM (
-               SELECT DISTINCT ON (u.id) u.id, u.name, u.series_index FROM (
-                 SELECT bs.id, bs.name, sm.series_index, 0 AS source FROM book_series_memberships sm JOIN book_series bs ON bs.id = sm.series_id WHERE sm.book_id = b.id
-                 UNION ALL
-                 SELECT bs.id, bs.name, m.series_index, 1 FROM book_series bs WHERE bs.id = m.series_id
-               ) u ORDER BY u.id, (u.series_index IS NULL), u.source
-             ) s
-           ), '[]'::json),
-           f.absolute_path, COALESCE(f.file_hash, f.size_bytes::text || ':' || f.mtime::text)
-    FROM books b
-    JOIN LATERAL (
-      SELECT id, absolute_path, file_hash, size_bytes, mtime FROM book_files
-      WHERE book_id = b.id AND role = 'content' AND format = 'epub'
-      ORDER BY (id = b.primary_file_id) DESC, sort_order NULLS LAST, id LIMIT 1
-    ) f ON true
-    LEFT JOIN book_metadata m ON m.book_id = b.id
-    LEFT JOIN book_authors ba ON ba.book_id = b.id
-    LEFT JOIN authors a ON a.id = ba.author_id
-    WHERE b.status = 'present' AND EXISTS (
-      SELECT 1 FROM user_book_status s JOIN users u ON u.id = s.user_id AND u.active
-      WHERE s.book_id = b.id AND s.status IN ('reading', 'rereading')
-    )
-    GROUP BY b.id, m.title, m.series_id, m.series_index, f.absolute_path, f.file_hash, f.size_bytes, f.mtime
-    ORDER BY b.id
-"""
-
+              SELECT
+                  b.id,
+                  m.title,
+                  COALESCE(array_agg(a.name ORDER BY ba.display_order) FILTER (WHERE a.id IS NOT NULL), '{}'),
+                  COALESCE((
+                      SELECT
+                          json_agg(json_build_array(s.id, s.name, s.series_index)
+                      ORDER BY s.id)
+                      FROM ( SELECT DISTINCT ON (u.id)
+                              u.id, u.name, u.series_index
+                          FROM (
+                              SELECT
+                                  bs.id, bs.name, sm.series_index, 0 AS source
+                              FROM book_series_memberships sm
+                              JOIN book_series bs ON bs.id = sm.series_id
+                          WHERE
+                              sm.book_id = b.id
+                          UNION ALL
+                          SELECT
+                              bs.id, bs.name, m.series_index, 1
+                          FROM book_series bs
+                      WHERE
+                          bs.id = m.series_id) u ORDER BY u.id, (u.series_index IS NULL), u.source) s), '[]'::json),
+                  f.absolute_path,
+                  COALESCE(f.file_hash, f.size_bytes::text || ':' || f.mtime::text)
+              FROM
+                  books b
+                  JOIN LATERAL (
+                      SELECT
+                          id,
+                          absolute_path,
+                          file_hash,
+                          size_bytes,
+                          mtime
+                      FROM
+                          book_files
+                      WHERE
+                          book_id = b.id
+                          AND role = 'content'
+                          AND format = 'epub'
+                      ORDER BY
+                          (id = b.primary_file_id) DESC,
+                          sort_order NULLS LAST,
+                          id
+                      LIMIT 1) f ON TRUE
+                  LEFT JOIN book_metadata m ON m.book_id = b.id
+                  LEFT JOIN book_authors ba ON ba.book_id = b.id
+                  LEFT JOIN authors a ON a.id = ba.author_id
+              WHERE
+                  b.status = 'present'
+                  AND EXISTS (
+                      SELECT
+                          1
+                      FROM
+                          user_book_status s
+                          JOIN users u ON u.id = s.user_id
+                              AND u.active
+                      WHERE
+                          s.book_id = b.id
+                          AND s.status IN ('reading', 'rereading'))
+              GROUP BY
+                  b.id,
+                  m.title,
+                  m.series_id,
+                  m.series_index,
+                  f.absolute_path,
+                  f.file_hash,
+                  f.size_bytes,
+                  f.mtime
+              ORDER BY
+                  b.id
+              """
 
 # Books of a series share its pages, so each page is looked up once per run
 SERIES_PAGE_IDS = {}
 
-CHARACTERS_QUERY = @charactersQuery@
-SUMMARY_QUERY = @summaryQuery@
-SERIES_NOTE = @seriesNote@
+CHARACTERS_QUERY = json.loads(r'''@charactersQuery@''')
+SUMMARY_QUERY = json.loads(r'''@summaryQuery@''')
+SERIES_NOTE = json.loads(r'''@seriesNote@''')
 
 PAGES = {"Characters": CHARACTERS_QUERY, "Summary": SUMMARY_QUERY}
 SERIES_PAGES = {name: f"{query}\n\n{SERIES_NOTE}" for name, query in PAGES.items()}
@@ -274,10 +315,10 @@ def epub_sections(path):
         for number, itemref in enumerate(spine, start=1):
             item = manifest.get(itemref.get("idref"))
             if (
-                item is None
-                or itemref.get("linear") == "no"
-                or item["media_type"] not in HTML_MEDIA_TYPES
-                or "nav" in item["properties"]
+                    item is None
+                    or itemref.get("linear") == "no"
+                    or item["media_type"] not in HTML_MEDIA_TYPES
+                    or "nav" in item["properties"]
             ):
                 continue
 
@@ -430,7 +471,7 @@ def ensure_pages(book_id, title, series, previous):
 
     # A book that changed series moves in place so its generated pages are kept; recreating is the fallback
     if placement["folder_id"] and (
-        series_changed or previous.get("folder_name") != folder_name
+            series_changed or previous.get("folder_name") != folder_name
     ):
         old_series_folder_id = placement["series_folder_id"]
         try:
@@ -570,7 +611,7 @@ def refresh_book(previous, book_id, title, series, tags):
 
 
 def index_book(
-    previous, book_id, title, authors, series, tags, scopes, path, fingerprint
+        previous, book_id, title, authors, series, tags, scopes, path, fingerprint
 ):
     sections = epub_sections(path)
     placement = {key: previous.get(key) for key in PLACEMENT_KEYS}

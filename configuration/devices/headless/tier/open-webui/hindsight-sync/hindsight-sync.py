@@ -10,7 +10,7 @@ from hindsight_sync import Hindsight, load_json, save_json
 
 DATABASE_PATH = "@databasePath@"
 HINDSIGHT_API_URL = "@hindsightApiUrl@"
-QUIET_SECONDS = @quietSeconds@
+QUIET_SECONDS = int("@quietSeconds@")
 STATE_PATH = os.path.join(os.environ["STATE_DIRECTORY"], "synced-chats.json")
 
 BANK_PREFIX = "@bankPrefix@"
@@ -18,7 +18,7 @@ USER_NAME_PATTERN = re.compile(r"@userNamePattern@")
 
 PROFILE_PAGE_NAME = "Profile"
 PROFILE_REFRESH_INTERVAL_SECONDS = 60 * 30
-PROFILE_QUERY = @profileQuery@
+PROFILE_QUERY = json.loads(r'''@profileQuery@''')
 
 # Only waits for Hindsight to accept the chat; extraction and consolidation run in its background queue
 REQUEST_TIMEOUT_SECONDS = 60
@@ -137,12 +137,25 @@ def ensure_profile_page(user_name):
 
 
 def sync_users(database, state):
-    users = database.execute("""
-        SELECT id, name, email
-        FROM user
-        WHERE role != 'pending'
-          AND EXISTS (SELECT 1 FROM chat WHERE chat.user_id = user.id)
-        ORDER BY id
+    users = database.execute(
+        """
+        SELECT
+            id,
+            name,
+            email
+        FROM
+            user
+        WHERE
+            role != 'pending'
+            AND EXISTS (
+                SELECT
+                    1
+                FROM
+                    chat
+                WHERE
+                    chat.user_id = user.id)
+        ORDER BY
+            id
         """).fetchall()
     failures = 0
 
@@ -183,10 +196,20 @@ def sync_users(database, state):
 def sync_chats(database, state):
     chats = database.execute(
         """
-        SELECT chat.id, chat.title, chat.updated_at, chat.chat, chat.meta, user.name
-        FROM chat JOIN user ON user.id = chat.user_id
-        WHERE chat.updated_at <= ?
-        ORDER BY chat.updated_at
+        SELECT
+            chat.id,
+            chat.title,
+            chat.updated_at,
+            chat.chat,
+            chat.meta,
+            user.name
+        FROM
+            chat
+            JOIN user ON user.id = chat.user_id
+        WHERE
+            chat.updated_at <= ?
+        ORDER BY
+            chat.updated_at
         """,
         (int(time.time()) - QUIET_SECONDS,),
     ).fetchall()

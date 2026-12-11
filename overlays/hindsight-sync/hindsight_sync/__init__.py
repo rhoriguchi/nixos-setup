@@ -67,13 +67,13 @@ class Hindsight:
         return [] if response.status_code == 404 else response.json()["roots"]
 
     def sync_page(
-        self,
-        name,
-        source_query,
-        refresh_interval_seconds,
-        parent_id=None,
-        tags=None,
-        page_id=None,
+            self,
+            name,
+            source_query,
+            refresh_interval_seconds,
+            parent_id=None,
+            tags=None,
+            page_id=None,
     ):
         """Creates the page, or points it at the source query and tags and regenerates it when either differs; the page is looked up by name under the parent unless its id is given; returns its id and "created", "updated" or None when it was up to date"""
         if page_id is None:
@@ -107,7 +107,7 @@ class Hindsight:
 
         page = self.request("GET", f"/pages/{page_id}").json()
         if page.get("description") == source_query and (
-            tags is None or page.get("tags") == tags
+                tags is None or page.get("tags") == tags
         ):
             return page_id, None
 
@@ -172,7 +172,7 @@ class Hindsight:
     def delete_folder_without_subfolders(self, folder_id):
         folder = find_node(self.page_tree(), folder_id)
         if folder and not any(
-            node["kind"] == "folder" for node in folder.get("children") or []
+                node["kind"] == "folder" for node in folder.get("children") or []
         ):
             self.delete_node(folder_id)
 
