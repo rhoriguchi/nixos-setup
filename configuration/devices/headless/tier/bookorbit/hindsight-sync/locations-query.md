@@ -1,6 +1,6 @@
-Write a comprehensive guide to the places and world of '{title}'.
+Write a comprehensive guide to the places of '{title}'.
 
-Create a structured reference to the settings, geography, and world of the book.
+Create a structured reference to the settings and geography of the book.
 
 Organize the guide into the following sections:
 
@@ -11,10 +11,6 @@ Describe the world or setting as a whole: where and when the book takes place, i
 ## Key Locations
 
 Give each significant location its own heading, ordered by importance. For each cover what it is like, what happens there, who is connected to it, and its significance to the story or argument.
-
-## World and Systems
-
-Explain the rules, societies, cultures, politics, economies, technologies, or magic systems that shape the world. Omit this section if the book has none.
 
 ## Geography and Travel
 
@@ -32,3 +28,4 @@ Explain how the locations relate to each other and the journeys between them.
 - Use clear headings and well-organized prose.
 - For nonfiction, cover the real places, regions, institutions, and environments the book discusses; if the book has no meaningful places, say so briefly.
 - Do not list characters, which have their own page.
+- Skip rules, societies, and systems, which have their own pages.
