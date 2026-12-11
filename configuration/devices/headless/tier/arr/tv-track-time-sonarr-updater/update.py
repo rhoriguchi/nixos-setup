@@ -1,7 +1,7 @@
+import json
 import os
-import time
-
 import requests
+import time
 
 
 def read_credential(name):
@@ -174,7 +174,7 @@ class SonarrHelper:
                 continue
 
             if any(
-                episode.get("hasFile") for episode in self._get_episodes(series["id"])
+                    episode.get("hasFile") for episode in self._get_episodes(series["id"])
             ):
                 print(
                     f'Untagging and unmonitoring "{series["title"]}" (episodes downloaded)'
@@ -250,7 +250,7 @@ def main():
         "@sonarApiUrl@", read_credential("sonarApiKey"), "@sonarrRootDir@"
     )
 
-    excluded_tvdb_ids = [@excludedTvdbIds@]
+    excluded_tvdb_ids = json.loads("[@excludedTvdbIds@]")
     tvdb_ids = [
         tvdb_id
         for tvdb_id in tv_track_time.get_in_progress_tvdb_ids()
