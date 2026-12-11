@@ -58,6 +58,12 @@ let
     }
   ];
 
+  defaultSelectedMcps = [
+    "memories"
+    "github"
+    "nixos"
+  ];
+
   mcps = {
     memories = {
       type = "mcp";
@@ -90,7 +96,7 @@ let
       key = "";
 
       config = {
-        enable = false;
+        enable = true;
         function_name_filter_list = lib.concatStringsSep "," hindsightBooksReadTools;
 
         access_grants = publicAccessGrants;
@@ -218,10 +224,9 @@ in
         DEFAULT_MODEL_METADATA = lib.toJSON {
           defaultFeatureIds = [ "web_search" ];
 
-          toolIds = lib.pipe mcps [
-            lib.attrValues
-            (lib.filter (mcp: mcp.config.enable))
-            (map (mcp: "server:mcp:${mcp.info.id}"))
+          toolIds = lib.pipe defaultSelectedMcps [
+            (map (name: mcps.${name}.info.id))
+            (map (id: "server:mcp:${id}"))
           ];
         };
 
