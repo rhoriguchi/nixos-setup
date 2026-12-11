@@ -41,7 +41,10 @@
       markdownlint = {
         enable = true;
 
-        settings.configuration.MD013 = false;
+        settings.configuration = {
+          MD013 = false;
+          MD041 = false;
+        };
       };
       mixed-line-endings = {
         enable = true;

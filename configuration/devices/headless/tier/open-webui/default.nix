@@ -158,20 +158,19 @@ let
   hindsightSyncScript =
     pkgs.writers.writePython3 "open-webui-hindsight-sync"
       {
-        libraries = [
-          pkgs.python3Packages.requests
-        ];
+        libraries = [ pkgs.python3Packages.hindsight-sync ];
 
         flakeIgnore = [ "E501" ];
       }
       (
         lib.readFile (
-          pkgs.replaceVars ./hindsight-sync.py {
+          pkgs.replaceVars ./hindsight-sync/hindsight-sync.py {
             databasePath = "${config.services.open-webui.stateDir}/data/webui.db";
             inherit hindsightApiUrl;
             quietSeconds = toString (60 * 5);
             bankPrefix = hindsightBankPrefix;
             userNamePattern = hindsightUserNamePattern;
+            profileQuery = lib.toJSON (lib.removeSuffix "\n" (lib.readFile ./hindsight-sync/profile-query.md));
           }
         )
       );
