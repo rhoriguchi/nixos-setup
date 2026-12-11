@@ -109,16 +109,17 @@ BOOKS_QUERY = """
                   LEFT JOIN authors a ON a.id = ba.author_id
               WHERE
                   b.status = 'present'
-                  AND EXISTS (
-                      SELECT
-                          1
-                      FROM
-                          user_book_status s
-                          JOIN users u ON u.id = s.user_id
-                              AND u.active
-                      WHERE
-                          s.book_id = b.id
-                          AND s.status IN ('reading', 'rereading'))
+                  AND (b.id = ANY (%(synced_ids)s)
+                      OR EXISTS (
+                          SELECT
+                              1
+                          FROM
+                              user_book_status s
+                              JOIN users u ON u.id = s.user_id
+                                  AND u.active
+                          WHERE
+                              s.book_id = b.id
+                              AND s.status IN ('reading', 'rereading')))
               GROUP BY
                   b.id,
                   m.title,
@@ -699,7 +700,7 @@ def main():
     state_path = os.path.join(os.environ["STATE_DIRECTORY"], STATE_FILE)
     state = load_state(state_path)
 
-    rows = query(BOOKS_QUERY)
+    rows = query(BOOKS_QUERY, {"synced_ids": [int(key) for key in state]})
     removed, failures = remove_deleted_books(state, state_path, rows)
     outcomes = Counter()
 
