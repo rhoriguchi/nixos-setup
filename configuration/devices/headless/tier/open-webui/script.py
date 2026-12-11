@@ -16,6 +16,9 @@ STATE_PATH = os.path.join(os.environ["STATE_DIRECTORY"], "synced-chats.json")
 BANK_PREFIX = "@bankPrefix@"
 USER_NAME_PATTERN = re.compile(r"@userNamePattern@")
 
+PROFILE_PAGE_NAME = "Profile"
+PROFILE_REFRESH_INTERVAL_SECONDS = 60 * 30
+
 # Only waits for Hindsight to accept the chat; extraction and consolidation run in its background queue
 REQUEST_TIMEOUT_SECONDS = 60
 
@@ -89,35 +92,148 @@ def transcript(chat, user_name):
     )
 
 
-def retain(session, chat_id, title, user_name, updated_at, content):
-    # Replaces the previous revision of the chat, as the document id is stable, so a retry after a lost response is harmless
+def retain_item(session, user_name, item):
+    # The document id is stable, so a retry after a lost response replaces the previous revision
     response = session.post(
         f"{HINDSIGHT_API_URL}/v1/default/banks/{BANK_PREFIX}{user_name}/memories",
-        json={
-            "items": [
-                {
-                    "content": content,
-                    "document_id": f"open-webui-chat-{chat_id}",
-                    "context": f"Open WebUI chat '{title}' between {user_name} and an AI assistant",
-                    "timestamp": datetime.fromtimestamp(
-                        updated_at, timezone.utc
-                    ).isoformat(),
-                    "tags": ["open-webui"],
-                }
-            ],
-            "async": True,
-        },
+        json={"items": [{**item, "tags": ["open-webui"]}], "async": True},
         timeout=REQUEST_TIMEOUT_SECONDS,
     )
     response.raise_for_status()
 
 
+def retain(session, chat_id, title, user_name, updated_at, content):
+    retain_item(
+        session,
+        user_name,
+        {
+            "content": content,
+            "document_id": f"open-webui-chat-{chat_id}",
+            "context": f"Open WebUI chat '{title}' between {user_name} and an AI assistant",
+            "timestamp": datetime.fromtimestamp(updated_at, timezone.utc).isoformat(),
+        },
+    )
+
+
+def user_facts(user_name, email):
+    return f"Facts about {user_name}, a user of Open WebUI:\n- Name: {user_name}\n- Email: {email}"
+
+
+def profile_source_query(user_name):
+    return (
+        f"Write a profile of {user_name}: who they are, their background, interests, "
+        "preferences, projects, skills, relationships and anything else that is known "
+        "about them from their profile and their conversations."
+    )
+
+
+def ensure_profile_page(session, user_name):
+    """Creates or updates the page that keeps a profile of the user in the bank of that user, which holds nothing of other users"""
+    url = f"{HINDSIGHT_API_URL}/v1/default/banks/{BANK_PREFIX}{user_name}/pages"
+    source_query = profile_source_query(user_name)
+
+    response = session.get(
+        f"{url}/tree", params={"detail": "basic"}, timeout=REQUEST_TIMEOUT_SECONDS
+    )
+    # A missing bank has no pages yet
+    roots = [] if response.status_code == 404 else None
+    if roots is None:
+        response.raise_for_status()
+        roots = response.json()["roots"]
+
+    page = next(
+        (
+            node
+            for node in roots
+            if node["kind"] == "page" and node["name"] == PROFILE_PAGE_NAME
+        ),
+        None,
+    )
+
+    if page is None:
+        response = session.post(
+            url,
+            json={
+                "name": PROFILE_PAGE_NAME,
+                "source_query": source_query,
+                "trigger": {
+                    "refresh_after_consolidation": True,
+                    "min_refresh_interval_seconds": PROFILE_REFRESH_INTERVAL_SECONDS,
+                },
+            },
+            timeout=REQUEST_TIMEOUT_SECONDS,
+        )
+        response.raise_for_status()
+        return "created"
+
+    if page.get("description") == source_query:
+        return None
+
+    # Changing the source query makes Hindsight rebuild the page
+    response = session.patch(
+        f"{url}/nodes/{page['id']}",
+        json={"source_query": source_query},
+        timeout=REQUEST_TIMEOUT_SECONDS,
+    )
+    response.raise_for_status()
+    return "updated"
+
+
+def sync_users(database, session, state):
+    users = database.execute("""
+        SELECT id, name, email
+        FROM user
+        WHERE role != 'pending'
+          AND EXISTS (SELECT 1 FROM chat WHERE chat.user_id = user.id)
+        ORDER BY id
+        """).fetchall()
+    failures = 0
+
+    for user_id, user_name, *fields in users:
+        key = f"user:{user_id}"
+
+        try:
+            user_name = user_name.strip()
+            if not USER_NAME_PATTERN.match(user_name):
+                raise ValueError(
+                    f"user name {user_name!r} does not map to a valid Hindsight bank"
+                )
+
+            content = user_facts(user_name, *fields)
+            if state.get(key) != content:
+                retain_item(
+                    session,
+                    user_name,
+                    {
+                        "content": content,
+                        "document_id": f"open-webui-user-{user_id}",
+                        "context": f"Profile of the Open WebUI user {user_name}",
+                        "timestamp": "unset",
+                    },
+                )
+                print(f"retained facts of user {user_id} '{user_name}'", flush=True)
+
+                state[key] = content
+                save_state(state)
+
+            action = ensure_profile_page(session, user_name)
+            if action:
+                print(
+                    f"{action} profile page of user {user_id} '{user_name}'", flush=True
+                )
+        except Exception as e:
+            failures += 1
+            print(f"failed to retain user {user_id}: {e}", file=sys.stderr, flush=True)
+
+    return len(users), failures
+
+
 def main():
     state = load_state()
     session = requests.session()
-    failures = 0
 
     database = sqlite3.connect(f"file:{DATABASE_PATH}?mode=ro", uri=True)
+    user_count, failures = sync_users(database, session, state)
     rows = database.execute(
         """
         SELECT chat.id, chat.title, chat.updated_at, chat.chat, chat.meta, user.name
@@ -156,7 +272,10 @@ def main():
             failures += 1
             print(f"failed to retain chat {chat_id}: {e}", file=sys.stderr, flush=True)
 
-    print(f"sync finished: {len(rows)} chats, {failures} failed", flush=True)
+    print(
+        f"sync finished: {user_count} users, {len(rows)} chats, {failures} failed",
+        flush=True,
+    )
 
     if failures:
         sys.exit(1)
