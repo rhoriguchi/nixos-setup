@@ -51,32 +51,64 @@ ADMIN_USERNAMES = json.loads(r"""@adminUsernames@""")
 ADMIN_PERMISSIONS = json.loads(r"""@adminPermissions@""")
 
 
-class BookOrbitClient(object):
+def find_by_name(items, name):
+    return next((item for item in items if item["name"] == name), None)
+
+
+class BookOrbitClient:
     def __init__(self, base_url):
         self._base_url = base_url.rstrip("/") + "/api/v1"
         self._session = requests.session()
 
+    def _request(self, method, path, **kwargs):
+        response = self._session.request(method, f"{self._base_url}{path}", **kwargs)
+        response.raise_for_status()
+        return response
+
+    def _get(self, path):
+        return self._request("GET", path).json()
+
+    def _users(self):
+        return self._get("/users")["users"]
+
+    def _library_ids(self, names):
+        return [
+            library["id"]
+            for library in self._get("/libraries")
+            if library["name"] in names
+        ]
+
+    def _put_permissions(self, user, permissions):
+        # The endpoint replaces the whole permission set
+        self._request(
+            "PUT",
+            f"/users/{user['id']}/permissions",
+            json={"permissionNames": sorted(permissions)},
+        )
+
+    def _grant_permissions(self, user, permissions):
+        if user["isSuperuser"] or set(permissions) <= set(user["permissions"]):
+            return
+
+        self._put_permissions(user, {*user["permissions"], *permissions})
+
     def wait_until_ready(self, interval=1):
         while True:
             try:
-                response = self._session.get(f"{self._base_url}/auth/setup-status")
-                if response.ok:
-                    return response.json()
+                return self._get("/auth/setup-status")
             except requests.exceptions.RequestException:
-                pass
-
-            time.sleep(interval)
+                time.sleep(interval)
 
     def _authenticate(self, response):
-        response.raise_for_status()
         self._session.headers.update(
             {"Authorization": f"Bearer {response.json()['accessToken']}"}
         )
 
     def setup(self, username, name, email, password, setup_token):
         self._authenticate(
-            self._session.post(
-                f"{self._base_url}/auth/setup",
+            self._request(
+                "POST",
+                "/auth/setup",
                 json={
                     "username": username,
                     "name": name,
@@ -100,8 +132,7 @@ class BookOrbitClient(object):
         return True
 
     def apply_oidc_provider(self, provider):
-        slug = provider["slug"]
-        url = f"{self._base_url}/app-settings/oidc/providers"
+        path = f"/app-settings/oidc/providers/{provider['slug']}"
 
         body = {
             "displayName": provider["displayName"],
@@ -113,60 +144,46 @@ class BookOrbitClient(object):
             "autoProvision": provider["autoProvision"],
         }
 
-        existing = self._session.get(f"{url}/{slug}")
+        existing = self._session.get(f"{self._base_url}{path}")
         if existing.status_code == 404:
-            response = self._session.post(url, json=body | {"slug": slug})
+            self._request(
+                "POST",
+                "/app-settings/oidc/providers",
+                json=body | {"slug": provider["slug"]},
+            )
         else:
             existing.raise_for_status()
-            response = self._session.put(f"{url}/{slug}", json=body)
-        response.raise_for_status()
+            self._request("PUT", path, json=body)
 
         desired = provider["groupMappings"]
-        response = self._session.get(f"{url}/{slug}/group-mappings")
-        response.raise_for_status()
+        current = {
+            mapping["oidcGroupClaim"]: mapping
+            for mapping in self._get(f"{path}/group-mappings")
+        }
 
-        seen = set()
-        for mapping in response.json():
-            group = mapping["oidcGroupClaim"]
-
+        for group, mapping in current.items():
             if group not in desired:
-                response = self._session.delete(
-                    f"{url}/{slug}/group-mappings/{mapping['id']}"
-                )
-                response.raise_for_status()
-                continue
-
-            if mapping["permissionName"] != desired[group]:
-                response = self._session.put(
-                    f"{url}/{slug}/group-mappings/{mapping['id']}",
+                self._request("DELETE", f"{path}/group-mappings/{mapping['id']}")
+            elif mapping["permissionName"] != desired[group]:
+                self._request(
+                    "PUT",
+                    f"{path}/group-mappings/{mapping['id']}",
                     json={"permissionName": desired[group]},
                 )
-                response.raise_for_status()
-
-            seen.add(group)
 
         for group, permission in desired.items():
-            if group not in seen:
-                response = self._session.post(
-                    f"{url}/{slug}/group-mappings",
+            if group not in current:
+                self._request(
+                    "POST",
+                    f"{path}/group-mappings",
                     json={"oidcGroupClaim": group, "permissionName": permission},
                 )
-                response.raise_for_status()
 
     def ensure_library(self, library):
-        url = f"{self._base_url}/libraries"
-
-        response = self._session.get(url)
-        response.raise_for_status()
-
-        existing = next(
-            (item for item in response.json() if item["name"] == library["name"]),
-            None,
-        )
+        existing = find_by_name(self._get("/libraries"), library["name"])
 
         if existing is None:
-            response = self._session.post(url, json=library)
-            response.raise_for_status()
+            self._request("POST", "/libraries", json=library)
             return
 
         # How files become books cannot be changed after creation
@@ -177,8 +194,9 @@ class BookOrbitClient(object):
                 "delete the library so it can be recreated"
             )
 
-        response = self._session.patch(
-            f"{url}/{existing['id']}",
+        self._request(
+            "PATCH",
+            f"/libraries/{existing['id']}",
             json={
                 key: library[key]
                 for key in (
@@ -192,109 +210,75 @@ class BookOrbitClient(object):
                 )
             },
         )
-        response.raise_for_status()
 
     def disable_provider_series_metadata(self):
         # Providers disagree with the folder layout (other series names, their
         # own numbering, expected volume counts); series comes from the path only
-        url = f"{self._base_url}/metadata-preferences/global"
+        path = "/metadata-preferences/global"
 
-        response = self._session.get(url)
-        response.raise_for_status()
-
-        preferences = response.json()
+        preferences = self._get(path)
         for field in ("seriesName", "seriesIndex"):
             preferences["fields"][field]["enabled"] = False
 
-        response = self._session.put(url, json=preferences)
-        response.raise_for_status()
+        self._request("PUT", path, json=preferences)
 
     def grant_library_access(self, names):
-        libraries = self._session.get(f"{self._base_url}/libraries")
-        libraries.raise_for_status()
-        library_ids = [item["id"] for item in libraries.json() if item["name"] in names]
+        library_ids = self._library_ids(names)
 
         # New (e.g. OIDC) users get these libraries by default
-        response = self._session.put(
-            f"{self._base_url}/app-settings/default-library-access",
+        self._request(
+            "PUT",
+            "/app-settings/default-library-access",
             json={"libraryIds": library_ids},
         )
-        response.raise_for_status()
 
-        response = self._session.get(f"{self._base_url}/users")
-        response.raise_for_status()
-
-        for user in response.json()["users"]:
+        for user in self._users():
             if user["isSuperuser"]:
                 continue
 
-            url = f"{self._base_url}/users/{user['id']}"
-            response = self._session.get(f"{url}/library-access")
-            response.raise_for_status()
-            current = {item["libraryId"] for item in response.json()}
+            current = {
+                item["libraryId"]
+                for item in self._get(f"/users/{user['id']}/library-access")
+            }
 
-            response = self._session.put(
-                f"{url}/libraries",
+            self._request(
+                "PUT",
+                f"/users/{user['id']}/libraries",
                 json={"libraryIds": sorted(current | set(library_ids))},
             )
-            response.raise_for_status()
+
+    def _enable_on_import(self, path):
+        config = self._get(path)
+        config.update(enabled=True, triggerOnImport=True)
+
+        self._request("PUT", path, json=config)
 
     def enable_metadata_fetch_on_import(self):
-        url = f"{self._base_url}/book-metadata-fetch/config"
-
-        response = self._session.get(url)
-        response.raise_for_status()
-
-        config = response.json()
-        config.update(enabled=True, triggerOnImport=True)
-
-        response = self._session.put(url, json=config)
-        response.raise_for_status()
+        self._enable_on_import("/book-metadata-fetch/config")
 
     def enable_author_enrichment(self):
-        url = f"{self._base_url}/authors/enrichment/config"
-
-        response = self._session.get(url)
-        response.raise_for_status()
-
-        config = response.json()
-        config.update(enabled=True, triggerOnImport=True)
-
-        response = self._session.put(url, json=config)
-        response.raise_for_status()
+        self._enable_on_import("/authors/enrichment/config")
 
     def apply_indexer_manager(self, manager, api_key, book_sources):
-        url = f"{self._base_url}/admin/request-indexer-managers"
+        path = "/admin/request-indexer-managers"
 
-        response = self._session.get(url)
-        response.raise_for_status()
-
-        existing = next(
-            (
-                item
-                for item in response.json()["managers"]
-                if item["name"] == manager["name"]
-            ),
-            None,
-        )
+        existing = find_by_name(self._get(path)["managers"], manager["name"])
 
         body = manager | {"credential": api_key}
         if existing is None:
-            response = self._session.post(url, json=body)
-            response.raise_for_status()
-            manager_id = response.json()["id"]
+            manager_id = self._request("POST", path, json=body).json()["id"]
         else:
             manager_id = existing["id"]
             # The update payload rejects the type
-            response = self._session.put(
-                f"{url}/{manager_id}",
+            self._request(
+                "PUT",
+                f"{path}/{manager_id}",
                 json={key: value for key, value in body.items() if key != "type"},
             )
-            response.raise_for_status()
 
-        response = self._session.post(f"{url}/{manager_id}/sync")
-        response.raise_for_status()
-        sources = response.json()["manager"]["sources"]
+        sources = self._request("POST", f"{path}/{manager_id}/sync").json()["manager"][
+            "sources"
+        ]
 
         missing = sorted(set(book_sources) - {source["name"] for source in sources})
         if missing:
@@ -307,98 +291,63 @@ class BookOrbitClient(object):
         for source in sources:
             wanted = source["name"] in book_sources
             if source["enabled"] != wanted:
-                response = self._session.put(
-                    f"{url}/{manager_id}/sources/{source['id']}",
+                self._request(
+                    "PUT",
+                    f"{path}/{manager_id}/sources/{source['id']}",
                     json={"enabled": wanted},
                 )
-                response.raise_for_status()
 
     def apply_download_client(self, client):
-        url = f"{self._base_url}/admin/download-clients"
+        path = "/admin/download-clients"
 
-        response = self._session.get(url)
-        response.raise_for_status()
-
-        existing = next(
-            (
-                item
-                for item in response.json()["clients"]
-                if item["name"] == client["name"]
-            ),
-            None,
-        )
+        existing = find_by_name(self._get(path)["clients"], client["name"])
 
         if existing is None:
-            response = self._session.post(url, json=client)
+            self._request("POST", path, json=client)
         else:
             # The update payload rejects the adapter type
-            response = self._session.put(
-                f"{url}/{existing['id']}",
+            self._request(
+                "PUT",
+                f"{path}/{existing['id']}",
                 json={
                     key: value for key, value in client.items() if key != "adapterType"
                 },
             )
-        response.raise_for_status()
 
     def apply_tts_provider(self, provider):
-        url = f"{self._base_url}/tts/admin/providers"
+        path = "/tts/admin/providers"
 
-        response = self._session.get(url)
-        response.raise_for_status()
-
-        existing = next(
-            (item for item in response.json() if item["name"] == provider["name"]),
-            None,
-        )
+        existing = find_by_name(self._get(path), provider["name"])
 
         if existing is None:
-            response = self._session.post(url, json=provider)
+            self._request("POST", path, json=provider)
         else:
-            response = self._session.put(
-                f"{url}/{existing['id']}", json=provider | {"enabled": True}
+            self._request(
+                "PUT", f"{path}/{existing['id']}", json=provider | {"enabled": True}
             )
-        response.raise_for_status()
 
     def set_default_ebook_destination(self, library_name):
-        response = self._session.get(f"{self._base_url}/libraries")
-        response.raise_for_status()
-
-        library = next(
-            (item for item in response.json() if item["name"] == library_name), None
-        )
+        library = find_by_name(self._get("/libraries"), library_name)
         if library is None:
             sys.exit(f"bookorbit-setup: library {library_name} not found")
 
         # No folder means the first folder of the library
-        response = self._session.put(
-            f"{self._base_url}/admin/book-request-automation",
+        self._request(
+            "PUT",
+            "/admin/book-request-automation",
             json={
                 "destinations": {
                     "ebook": {"libraryId": library["id"], "folderId": None}
                 }
             },
         )
-        response.raise_for_status()
 
     def grant_permission(self, permission):
-        response = self._session.get(f"{self._base_url}/users")
-        response.raise_for_status()
-
-        for user in response.json()["users"]:
-            if user["isSuperuser"] or permission in user["permissions"]:
-                continue
-
-            # The endpoint replaces the whole permission set
-            response = self._session.put(
-                f"{self._base_url}/users/{user['id']}/permissions",
-                json={"permissionNames": sorted({*user["permissions"], permission})},
-            )
-            response.raise_for_status()
+        for user in self._users():
+            self._grant_permissions(user, [permission])
 
     def grant_admin_permissions(self, usernames, permissions):
-        response = self._session.get(f"{self._base_url}/users")
-        response.raise_for_status()
-        users = {user["username"].lower(): user for user in response.json()["users"]}
+        users = {user["username"].lower(): user for user in self._users()}
 
         for username in usernames:
             user = users.get(username.lower())
@@ -410,31 +359,14 @@ class BookOrbitClient(object):
                 )
                 continue
 
-            if user["isSuperuser"] or set(permissions) <= set(user["permissions"]):
-                continue
-
-            # The endpoint replaces the whole permission set
-            response = self._session.put(
-                f"{self._base_url}/users/{user['id']}/permissions",
-                json={"permissionNames": sorted({*user["permissions"], *permissions})},
-            )
-            response.raise_for_status()
+            self._grant_permissions(user, permissions)
 
     def grant_admin_library_editor(self, usernames, library_names):
-        response = self._session.get(f"{self._base_url}/users")
-        response.raise_for_status()
-        users = {user["username"].lower(): user for user in response.json()["users"]}
+        users = {user["username"].lower(): user for user in self._users()}
 
-        response = self._session.get(f"{self._base_url}/libraries")
-        response.raise_for_status()
-        library_ids = [item["id"] for item in response.json() if item["name"] in library_names]
-
-        for library_id in library_ids:
-            url = f"{self._base_url}/libraries/{library_id}/access"
-
-            response = self._session.get(url)
-            response.raise_for_status()
-            levels = {item["userId"]: item["accessLevel"] for item in response.json()}
+        for library_id in self._library_ids(library_names):
+            path = f"/libraries/{library_id}/access"
+            levels = {item["userId"]: item["accessLevel"] for item in self._get(path)}
 
             for username in usernames:
                 user = users.get(username.lower())
@@ -447,71 +379,51 @@ class BookOrbitClient(object):
                 if levels.get(user["id"]) in ("editor", "owner"):
                     continue
 
-                response = self._session.post(
-                    url, json={"userId": user["id"], "accessLevel": "editor"}
+                self._request(
+                    "POST", path, json={"userId": user["id"], "accessLevel": "editor"}
                 )
-                response.raise_for_status()
 
     def revoke_admin_permissions(self, usernames, permissions, keep):
-        response = self._session.get(f"{self._base_url}/users")
-        response.raise_for_status()
-
         admins = {username.lower() for username in usernames}
         revoked = set(permissions) - set(keep)
 
-        for user in response.json()["users"]:
+        for user in self._users():
             if user["isSuperuser"] or user["username"].lower() in admins:
                 continue
 
             remaining = set(user["permissions"]) - revoked
-            if remaining == set(user["permissions"]):
-                continue
-
-            # The endpoint replaces the whole permission set
-            response = self._session.put(
-                f"{self._base_url}/users/{user['id']}/permissions",
-                json={"permissionNames": sorted(remaining)},
-            )
-            response.raise_for_status()
+            if remaining != set(user["permissions"]):
+                self._put_permissions(user, remaining)
 
     def revoke_admin_library_editor(self, usernames, library_names):
-        response = self._session.get(f"{self._base_url}/users")
-        response.raise_for_status()
-        users = {user["id"]: user for user in response.json()["users"]}
-
-        response = self._session.get(f"{self._base_url}/libraries")
-        response.raise_for_status()
-        library_ids = [item["id"] for item in response.json() if item["name"] in library_names]
-
+        users = {user["id"]: user for user in self._users()}
         admins = {username.lower() for username in usernames}
 
-        for library_id in library_ids:
-            url = f"{self._base_url}/libraries/{library_id}/access"
+        for library_id in self._library_ids(library_names):
+            path = f"/libraries/{library_id}/access"
 
-            response = self._session.get(url)
-            response.raise_for_status()
-
-            for item in response.json():
+            for item in self._get(path):
                 # owners are never downgraded
                 if item["accessLevel"] != "editor":
                     continue
 
                 user = users.get(item["userId"])
 
-                if user is None or user["isSuperuser"]:
+                if user is None:
                     continue
 
-                if user["username"].lower() in admins:
+                is_exempt = user["isSuperuser"] or user["username"].lower() in admins
+                if is_exempt:
                     continue
 
-                response = self._session.patch(
-                    f"{url}/{item['userId']}", json={"accessLevel": "viewer"}
+                self._request(
+                    "PATCH", f"{path}/{item['userId']}", json={"accessLevel": "viewer"}
                 )
-                response.raise_for_status()
 
 
 def main():
     client = BookOrbitClient(BASE_URL)
+    library_names = [library["name"] for library in LIBRARIES]
 
     if client.wait_until_ready()["needsSetup"]:
         client.setup(
@@ -530,38 +442,25 @@ def main():
     for library in LIBRARIES:
         client.ensure_library(library)
 
-    client.grant_library_access([library["name"] for library in LIBRARIES])
-
+    client.grant_library_access(library_names)
     client.enable_metadata_fetch_on_import()
-
     client.enable_author_enrichment()
-
     client.apply_indexer_manager(INDEXER_MANAGER, PROWLARR_API_KEY, BOOK_SOURCES)
 
     for download_client in DOWNLOAD_CLIENTS:
         client.apply_download_client(download_client)
 
     client.apply_tts_provider(TTS_PROVIDER)
-
     client.set_default_ebook_destination(DEFAULT_EBOOK_LIBRARY)
-
     client.grant_permission(REQUESTER_PERMISSION)
-
     client.grant_admin_permissions(ADMIN_USERNAMES, ADMIN_PERMISSIONS)
-
-    client.grant_admin_library_editor(
-        ADMIN_USERNAMES, [library["name"] for library in LIBRARIES]
-    )
-
+    client.grant_admin_library_editor(ADMIN_USERNAMES, library_names)
     client.revoke_admin_permissions(
         ADMIN_USERNAMES,
         ADMIN_PERMISSIONS,
         OIDC_PROVIDER["autoProvision"]["defaultPermissionNames"],
     )
-
-    client.revoke_admin_library_editor(
-        ADMIN_USERNAMES, [library["name"] for library in LIBRARIES]
-    )
+    client.revoke_admin_library_editor(ADMIN_USERNAMES, library_names)
 
 
 if __name__ == "__main__":

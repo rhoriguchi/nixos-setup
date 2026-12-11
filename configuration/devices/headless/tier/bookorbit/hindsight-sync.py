@@ -5,6 +5,7 @@ import re
 import sys
 import zipfile
 import xml.etree.ElementTree as ElementTree
+from collections import Counter
 from html.parser import HTMLParser
 from urllib.parse import unquote
 
@@ -23,6 +24,7 @@ MIN_BOOK_CHARS = 1000
 REQUEST_TIMEOUT_SECONDS = 60 * 5
 PAGE_REFRESH_INTERVAL_SECONDS = 60 * 30
 STATE_FILE = "synced-books.json"
+SESSION = requests.session()
 
 HTML_MEDIA_TYPES = ("application/xhtml+xml", "text/html")
 NCX_MEDIA_TYPE = "application/x-dtbncx+xml"
@@ -322,72 +324,66 @@ def query(sql, parameters=None):
         connection.close()
 
 
-def check_response(response):
-    if not response.ok:
+def request(method, path, allow_missing=False, **kwargs):
+    response = SESSION.request(
+        method,
+        f"{HINDSIGHT_API_URL}/v1/default/banks/{BANK}{path}",
+        timeout=REQUEST_TIMEOUT_SECONDS,
+        **kwargs,
+    )
+    if not (allow_missing and response.status_code == 404) and not response.ok:
         raise RuntimeError(
             f"{response.status_code} {response.reason}: {response.text[:1000]}"
         )
+    return response
 
 
-def ensure_strategy(session, bank):
-    url = f"{HINDSIGHT_API_URL}/v1/default/banks/{bank}/config"
+def ensure_strategy():
+    response = request("GET", "/config", allow_missing=True)
 
-    existing = {}
-    response = session.get(url, timeout=REQUEST_TIMEOUT_SECONDS)
     # A missing bank is created by the PATCH below
+    existing = {}
     if response.status_code != 404:
-        check_response(response)
         overrides = response.json().get("overrides") or {}
         existing = overrides.get("retain_strategies") or {}
 
     if existing.get(STRATEGY_NAME) == STRATEGY:
         return
 
-    response = session.patch(
-        url,
+    request(
+        "PATCH",
+        "/config",
         json={"updates": {"retain_strategies": {**existing, STRATEGY_NAME: STRATEGY}}},
-        timeout=REQUEST_TIMEOUT_SECONDS,
     )
-    check_response(response)
 
 
 def document_id(book_id, number):
     return f"bookorbit-book-{book_id}-{number:04d}"
 
 
-def update_tags(session, bank, book_id, count, tags):
+def update_tags(book_id, count, tags):
     for number in range(1, count + 1):
-        response = session.patch(
-            f"{HINDSIGHT_API_URL}/v1/default/banks/{bank}/documents/{document_id(book_id, number)}",
-            json={"tags": tags},
-            timeout=REQUEST_TIMEOUT_SECONDS,
-        )
         # A 404 means the section is still queued; failing keeps the old tags in state so the next run retries
-        check_response(response)
-
-
-def delete_documents(session, bank, book_id, numbers):
-    for number in numbers:
-        response = session.delete(
-            f"{HINDSIGHT_API_URL}/v1/default/banks/{bank}/documents/{document_id(book_id, number)}",
-            timeout=REQUEST_TIMEOUT_SECONDS,
+        request(
+            "PATCH",
+            f"/documents/{document_id(book_id, number)}",
+            json={"tags": tags},
         )
+
+
+def delete_documents(book_id, numbers):
+    for number in numbers:
         # A section that was never stored is already gone
-        if response.status_code != 404:
-            check_response(response)
+        request(
+            "DELETE", f"/documents/{document_id(book_id, number)}", allow_missing=True
+        )
 
 
-def delete_characters_page(session, bank, characters):
+def delete_characters_page(characters):
     """Deletes the folder of a book, which removes its page and the page's mental model"""
-    if not characters:
-        return
-    response = session.delete(
-        f"{HINDSIGHT_API_URL}/v1/default/banks/{bank}/pages/nodes/{characters['folder_id']}",
-        timeout=REQUEST_TIMEOUT_SECONDS,
-    )
-    # A folder that was never created is already gone
-    if response.status_code != 404:
-        check_response(response)
+    if characters:
+        # A folder that was never created is already gone
+        request("DELETE", f"/pages/nodes/{characters['folder_id']}", allow_missing=True)
 
 
 def characters_query(title):
@@ -417,56 +413,45 @@ def find_node(nodes, node_id):
     return None
 
 
-def sync_characters_query(session, bank, title, characters):
+def sync_characters_query(title, characters):
     """Points the page at the current query and regenerates it when the stored query differs"""
-    base = f"{HINDSIGHT_API_URL}/v1/default/banks/{bank}"
     query_text = characters_query(title)
 
-    response = session.get(
-        f"{base}/pages/{characters['page_id']}", timeout=REQUEST_TIMEOUT_SECONDS
-    )
-    check_response(response)
-    if response.json().get("description") == query_text:
+    page = request("GET", f"/pages/{characters['page_id']}").json()
+    if page.get("description") == query_text:
         return False
 
-    response = session.patch(
-        f"{base}/pages/nodes/{characters['page_id']}",
+    request(
+        "PATCH",
+        f"/pages/nodes/{characters['page_id']}",
         json={"source_query": query_text},
-        timeout=REQUEST_TIMEOUT_SECONDS,
     )
-    check_response(response)
 
-    response = session.get(f"{base}/pages/tree", timeout=REQUEST_TIMEOUT_SECONDS)
-    check_response(response)
-    node = find_node(response.json()["roots"], characters["page_id"])
-    response = session.post(
-        f"{base}/mental-models/{node['mental_model_id']}/refresh",
+    tree = request("GET", "/pages/tree").json()
+    node = find_node(tree["roots"], characters["page_id"])
+    request(
+        "POST",
+        f"/mental-models/{node['mental_model_id']}/refresh",
         json={"mode": "full"},
-        timeout=REQUEST_TIMEOUT_SECONDS,
     )
-    check_response(response)
     print(f"updated characters page of '{title}'", flush=True)
     return True
 
 
-def ensure_characters_page(session, bank, book_id, title, characters):
+def ensure_characters_page(book_id, title, characters):
     """Creates the page that keeps a profile of every major character, in a folder named after the book; returns it and whether it changed"""
     if characters:
-        return characters, sync_characters_query(session, bank, title, characters)
+        return characters, sync_characters_query(title, characters)
 
-    url = f"{HINDSIGHT_API_URL}/v1/default/banks/{bank}/pages"
     # Folder names are unique, so two books with the same title must not collide
-    response = session.post(
-        f"{url}/folders",
-        json={"name": f"{title} (#{book_id})"},
-        timeout=REQUEST_TIMEOUT_SECONDS,
-    )
-    check_response(response)
-    folder_id = response.json()["id"]
+    folder_id = request(
+        "POST", "/pages/folders", json={"name": f"{title} (#{book_id})"}
+    ).json()["id"]
 
     try:
-        response = session.post(
-            url,
+        response = request(
+            "POST",
+            "/pages",
             json={
                 "name": "Characters",
                 "parent_id": folder_id,
@@ -478,22 +463,21 @@ def ensure_characters_page(session, bank, book_id, title, characters):
                     "min_refresh_interval_seconds": PAGE_REFRESH_INTERVAL_SECONDS,
                 },
             },
-            timeout=REQUEST_TIMEOUT_SECONDS,
         )
-        check_response(response)
     except Exception:
         # An empty folder would be duplicated by the retry
-        delete_characters_page(session, bank, {"folder_id": folder_id})
+        delete_characters_page({"folder_id": folder_id})
         raise
 
     return {"folder_id": folder_id, "page_id": response.json()["page_id"]}, True
 
 
-def retain(session, bank, book_id, title, authors, tags, sections):
+def retain(book_id, title, authors, tags, sections):
     # Async batches reject items sharing a document id, so each section is its own document; a stable id makes a retry replace it
     byline = f"Book '{title}' by {', '.join(authors)}" if authors else f"Book '{title}'"
-    response = session.post(
-        f"{HINDSIGHT_API_URL}/v1/default/banks/{bank}/memories",
+    request(
+        "POST",
+        "/memories",
         json={
             "async": True,
             "items": [
@@ -514,12 +498,10 @@ def retain(session, bank, book_id, title, authors, tags, sections):
                 for number, (section_title, text) in enumerate(sections, start=1)
             ],
         },
-        timeout=REQUEST_TIMEOUT_SECONDS,
     )
-    check_response(response)
 
 
-def remove_deleted_books(session, state, state_path, books):
+def remove_deleted_books(state, state_path, books):
     """Deletes the memories of books whose row is gone from BookOrbit"""
     removed = failures = 0
     current = {str(row[0]) for row in books}
@@ -539,8 +521,8 @@ def remove_deleted_books(session, state, state_path, books):
         if key in existing:
             continue
         try:
-            delete_documents(session, BANK, key, range(1, state[key]["sections"] + 1))
-            delete_characters_page(session, BANK, state[key].get("characters"))
+            delete_documents(key, range(1, state[key]["sections"] + 1))
+            delete_characters_page(state[key].get("characters"))
             del state[key]
             save_state(state_path, state)
             removed += 1
@@ -552,97 +534,98 @@ def remove_deleted_books(session, state, state_path, books):
     return removed, failures
 
 
+def refresh_book(previous, book_id, title, tags):
+    """Same file: the text is not re-processed, only changed tags and a missing characters page are fixed; returns the new state or None when nothing changed"""
+    changed = previous.get("tags") != tags
+    if changed:
+        update_tags(book_id, previous["sections"], tags)
+        print(f"updated tags of book {book_id}: {tags}", flush=True)
+
+    characters = previous.get("characters")
+    if previous["sections"]:
+        characters, page_changed = ensure_characters_page(book_id, title, characters)
+        changed = changed or page_changed
+
+    return {**previous, "tags": tags, "characters": characters} if changed else None
+
+
+def index_book(previous, book_id, title, authors, tags, path, fingerprint):
+    sections = epub_sections(path)
+    characters = previous.get("characters")
+
+    if sum(len(text) for _, text in sections) < MIN_BOOK_CHARS:
+        sections = []
+        print(
+            f"skipped book {book_id}: no readable text (DRM or image-only)",
+            flush=True,
+        )
+    else:
+        ensure_strategy()
+        retain(book_id, title, authors, tags, sections)
+        characters, _ = ensure_characters_page(book_id, title, characters)
+        print(
+            f"retained book {book_id} '{title}' with tags {tags}: {len(sections)} sections",
+            flush=True,
+        )
+
+    # Sections beyond the new count are left over from a longer earlier revision
+    delete_documents(book_id, range(len(sections) + 1, previous.get("sections", 0) + 1))
+    if not sections:
+        delete_characters_page(characters)
+        characters = None
+
+    return {
+        "fingerprint": fingerprint,
+        "tags": tags,
+        "sections": len(sections),
+        "characters": characters,
+    }
+
+
+def sync_book(state, state_path, row):
+    """Returns "added", "updated" or None when the book is up to date"""
+    book_id, title, authors, series, path, fingerprint = row
+
+    key = str(book_id)
+    tags = book_tags(book_id, series)
+    previous = state.get(key, {})
+    title = title or posixpath.splitext(posixpath.basename(path))[0]
+    same_file = previous.get("fingerprint") == fingerprint
+
+    if same_file and previous.get("tags") == tags and not previous.get("sections"):
+        return None
+
+    if same_file:
+        new_state = refresh_book(previous, book_id, title, tags)
+        if new_state is None:
+            return None
+    else:
+        new_state = index_book(
+            previous, book_id, title, authors, tags, path, fingerprint
+        )
+
+    state[key] = new_state
+    save_state(state_path, state)
+    return "updated" if previous else "added"
+
+
 def main():
     state_path = os.path.join(os.environ["STATE_DIRECTORY"], STATE_FILE)
     state = load_state(state_path)
-    session = requests.session()
 
     rows = query(BOOKS_QUERY)
-    removed, failures = remove_deleted_books(session, state, state_path, rows)
-    added = updated = 0
+    removed, failures = remove_deleted_books(state, state_path, rows)
+    outcomes = Counter()
 
-    for book_id, title, authors, series, path, fingerprint in rows:
-        tags = book_tags(book_id, series)
-
-        key = str(book_id)
-        previous = state.get(key, {})
-        title = title or posixpath.splitext(posixpath.basename(path))[0]
-        if previous.get("fingerprint") == fingerprint and previous.get("tags") == tags:
-            if not previous.get("sections"):
-                continue
-
+    for row in rows:
         try:
-            if previous.get("fingerprint") == fingerprint:
-                # Same file: the text is not re-processed, only changed tags and a missing characters page are fixed
-                changed = previous.get("tags") != tags
-                if changed:
-                    update_tags(session, BANK, book_id, previous["sections"], tags)
-                    print(f"updated tags of book {book_id}: {tags}", flush=True)
-                characters = previous.get("characters")
-                if previous["sections"]:
-                    characters, page_changed = ensure_characters_page(
-                        session, BANK, book_id, title, characters
-                    )
-                    changed = changed or page_changed
-                if not changed:
-                    continue
-                state[key] = {**previous, "tags": tags, "characters": characters}
-                save_state(state_path, state)
-                updated += 1
-                continue
-
-            sections = epub_sections(path)
-            characters = previous.get("characters")
-
-            if sum(len(text) for _, text in sections) < MIN_BOOK_CHARS:
-                sections = []
-                print(
-                    f"skipped book {book_id}: no readable text (DRM or image-only)",
-                    flush=True,
-                )
-            else:
-                ensure_strategy(session, BANK)
-                retain(session, BANK, book_id, title, authors, tags, sections)
-                characters, _ = ensure_characters_page(
-                    session, BANK, book_id, title, characters
-                )
-                print(
-                    f"retained book {book_id} '{title}' with tags {tags}: {len(sections)} sections",
-                    flush=True,
-                )
-
-            # Sections beyond the new count are left over from a longer earlier revision
-            delete_documents(
-                session,
-                BANK,
-                book_id,
-                range(len(sections) + 1, previous.get("sections", 0) + 1),
-            )
-            if not sections:
-                delete_characters_page(session, BANK, characters)
-                characters = None
-
-            state[key] = {
-                "fingerprint": fingerprint,
-                "tags": tags,
-                "sections": len(sections),
-                "characters": characters,
-            }
-            save_state(state_path, state)
-            if previous:
-                updated += 1
-            else:
-                added += 1
+            outcomes[sync_book(state, state_path, row)] += 1
         except Exception as e:
             failures += 1
-            print(
-                f"failed to retain book {book_id}: {e}",
-                file=sys.stderr,
-                flush=True,
-            )
+            print(f"failed to retain book {row[0]}: {e}", file=sys.stderr, flush=True)
 
     print(
-        f"sync finished: {len(rows)} books, {added} added, {updated} updated, {removed} removed, {failures} failed",
+        f"sync finished: {len(rows)} books, {outcomes['added']} added, {outcomes['updated']} updated, {removed} removed, {failures} failed",
         flush=True,
     )
 

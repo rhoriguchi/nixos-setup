@@ -92,14 +92,36 @@ def transcript(chat, user_name):
     )
 
 
+def bank_request(session, method, user_name, path, allow_missing=False, **kwargs):
+    response = session.request(
+        method,
+        f"{HINDSIGHT_API_URL}/v1/default/banks/{BANK_PREFIX}{user_name}{path}",
+        timeout=REQUEST_TIMEOUT_SECONDS,
+        **kwargs,
+    )
+    if not (allow_missing and response.status_code == 404):
+        response.raise_for_status()
+    return response
+
+
+def bank_user_name(raw_name):
+    user_name = raw_name.strip()
+    if not USER_NAME_PATTERN.match(user_name):
+        raise ValueError(
+            f"user name {user_name!r} does not map to a valid Hindsight bank"
+        )
+    return user_name
+
+
 def retain_item(session, user_name, item):
     # The document id is stable, so a retry after a lost response replaces the previous revision
-    response = session.post(
-        f"{HINDSIGHT_API_URL}/v1/default/banks/{BANK_PREFIX}{user_name}/memories",
+    bank_request(
+        session,
+        "POST",
+        user_name,
+        "/memories",
         json={"items": [{**item, "tags": ["open-webui"]}], "async": True},
-        timeout=REQUEST_TIMEOUT_SECONDS,
     )
-    response.raise_for_status()
 
 
 def retain(session, chat_id, title, user_name, updated_at, content):
@@ -129,17 +151,18 @@ def profile_source_query(user_name):
 
 def ensure_profile_page(session, user_name):
     """Creates or updates the page that keeps a profile of the user in the bank of that user, which holds nothing of other users"""
-    url = f"{HINDSIGHT_API_URL}/v1/default/banks/{BANK_PREFIX}{user_name}/pages"
     source_query = profile_source_query(user_name)
 
-    response = session.get(
-        f"{url}/tree", params={"detail": "basic"}, timeout=REQUEST_TIMEOUT_SECONDS
+    response = bank_request(
+        session,
+        "GET",
+        user_name,
+        "/pages/tree",
+        allow_missing=True,
+        params={"detail": "basic"},
     )
     # A missing bank has no pages yet
-    roots = [] if response.status_code == 404 else None
-    if roots is None:
-        response.raise_for_status()
-        roots = response.json()["roots"]
+    roots = [] if response.status_code == 404 else response.json()["roots"]
 
     page = next(
         (
@@ -151,8 +174,11 @@ def ensure_profile_page(session, user_name):
     )
 
     if page is None:
-        response = session.post(
-            url,
+        bank_request(
+            session,
+            "POST",
+            user_name,
+            "/pages",
             json={
                 "name": PROFILE_PAGE_NAME,
                 "source_query": source_query,
@@ -161,21 +187,20 @@ def ensure_profile_page(session, user_name):
                     "min_refresh_interval_seconds": PROFILE_REFRESH_INTERVAL_SECONDS,
                 },
             },
-            timeout=REQUEST_TIMEOUT_SECONDS,
         )
-        response.raise_for_status()
         return "created"
 
     if page.get("description") == source_query:
         return None
 
     # Changing the source query makes Hindsight rebuild the page
-    response = session.patch(
-        f"{url}/nodes/{page['id']}",
+    bank_request(
+        session,
+        "PATCH",
+        user_name,
+        f"/pages/nodes/{page['id']}",
         json={"source_query": source_query},
-        timeout=REQUEST_TIMEOUT_SECONDS,
     )
-    response.raise_for_status()
     return "updated"
 
 
@@ -189,17 +214,13 @@ def sync_users(database, session, state):
         """).fetchall()
     failures = 0
 
-    for user_id, user_name, *fields in users:
+    for user_id, raw_name, email in users:
         key = f"user:{user_id}"
 
         try:
-            user_name = user_name.strip()
-            if not USER_NAME_PATTERN.match(user_name):
-                raise ValueError(
-                    f"user name {user_name!r} does not map to a valid Hindsight bank"
-                )
+            user_name = bank_user_name(raw_name)
 
-            content = user_facts(user_name, *fields)
+            content = user_facts(user_name, email)
             if state.get(key) != content:
                 retain_item(
                     session,
@@ -228,13 +249,8 @@ def sync_users(database, session, state):
     return len(users), failures
 
 
-def main():
-    state = load_state()
-    session = requests.session()
-
-    database = sqlite3.connect(f"file:{DATABASE_PATH}?mode=ro", uri=True)
-    user_count, failures = sync_users(database, session, state)
-    rows = database.execute(
+def sync_chats(database, session, state):
+    chats = database.execute(
         """
         SELECT chat.id, chat.title, chat.updated_at, chat.chat, chat.meta, user.name
         FROM chat JOIN user ON user.id = chat.user_id
@@ -243,17 +259,14 @@ def main():
         """,
         (int(time.time()) - QUIET_SECONDS,),
     ).fetchall()
+    failures = 0
 
-    for chat_id, title, updated_at, raw_chat, raw_meta, user_name in rows:
+    for chat_id, title, updated_at, raw_chat, raw_meta, raw_name in chats:
         if state.get(chat_id) == updated_at:
             continue
 
         try:
-            user_name = user_name.strip()
-            if not USER_NAME_PATTERN.match(user_name):
-                raise ValueError(
-                    f"user name {user_name!r} does not map to a valid Hindsight bank"
-                )
+            user_name = bank_user_name(raw_name)
 
             internal = (json.loads(raw_meta or "{}") or {}).get("internal")
             content = None if internal else transcript(json.loads(raw_chat), user_name)
@@ -272,8 +285,20 @@ def main():
             failures += 1
             print(f"failed to retain chat {chat_id}: {e}", file=sys.stderr, flush=True)
 
+    return len(chats), failures
+
+
+def main():
+    state = load_state()
+    session = requests.session()
+
+    database = sqlite3.connect(f"file:{DATABASE_PATH}?mode=ro", uri=True)
+    user_count, user_failures = sync_users(database, session, state)
+    chat_count, chat_failures = sync_chats(database, session, state)
+    failures = user_failures + chat_failures
+
     print(
-        f"sync finished: {user_count} users, {len(rows)} chats, {failures} failed",
+        f"sync finished: {user_count} users, {chat_count} chats, {failures} failed",
         flush=True,
     )
 
