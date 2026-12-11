@@ -390,10 +390,69 @@ def delete_characters_page(session, bank, characters):
         check_response(response)
 
 
+def characters_query(title):
+    return (
+        f"Write a character guide to the book '{title}'. "
+        "Cover every major character: protagonists, antagonists and significant supporting characters; skip minor ones. "
+        "Order them by importance to the story and give each one a heading with their name. "
+        "For each character describe: who they are (background, personality, motivations); "
+        "their role in the plot; their relationships to other characters and how those relationships change; "
+        "their key decisions and actions; how and why they change over the course of the book; "
+        "and what they represent in the book's themes. "
+        "End with a short overview of the most important relationships between the characters and how they shape the story. "
+        "Spoilers are expected: include revelations and the ending. "
+        "Use only what the retained text of this book states; do not mix in film adaptations, sequels or other books, "
+        "never invent details, and mark anything uncertain or interpretive as such. "
+        "Be specific, tie claims to events in the book, and do not repeat information between sections."
+    )
+
+
+def find_node(nodes, node_id):
+    for node in nodes:
+        if node["id"] == node_id:
+            return node
+        found = find_node(node.get("children") or [], node_id)
+        if found:
+            return found
+    return None
+
+
+def sync_characters_query(session, bank, title, characters):
+    """Points the page at the current query and regenerates it when the stored query differs"""
+    base = f"{HINDSIGHT_API_URL}/v1/default/banks/{bank}"
+    query_text = characters_query(title)
+
+    response = session.get(
+        f"{base}/pages/{characters['page_id']}", timeout=REQUEST_TIMEOUT_SECONDS
+    )
+    check_response(response)
+    if response.json().get("description") == query_text:
+        return False
+
+    response = session.patch(
+        f"{base}/pages/nodes/{characters['page_id']}",
+        json={"source_query": query_text},
+        timeout=REQUEST_TIMEOUT_SECONDS,
+    )
+    check_response(response)
+
+    response = session.get(f"{base}/pages/tree", timeout=REQUEST_TIMEOUT_SECONDS)
+    check_response(response)
+    node = find_node(response.json()["roots"], characters["page_id"])
+    response = session.post(
+        f"{base}/mental-models/{node['mental_model_id']}/refresh",
+        json={"mode": "full"},
+        timeout=REQUEST_TIMEOUT_SECONDS,
+    )
+    check_response(response)
+    print(f"updated characters page of '{title}'", flush=True)
+    return True
+
+
 def ensure_characters_page(session, bank, book_id, title, characters):
-    """Creates the page that keeps a profile of every major character, in a folder named after the book"""
+    """Creates the page that keeps a profile of every major character, in a folder named after the book; returns it and whether it changed"""
     if characters:
-        return characters
+        return characters, sync_characters_query(session, bank, title, characters)
 
     url = f"{HINDSIGHT_API_URL}/v1/default/banks/{bank}/pages"
     # Folder names are unique, so two books with the same title must not collide
@@ -411,20 +470,7 @@ def ensure_characters_page(session, bank, book_id, title, characters):
             json={
                 "name": "Characters",
                 "parent_id": folder_id,
-                "source_query": (
-                f"Write a character guide to the book '{title}'. "
-                "Cover every major character: protagonists, antagonists and significant supporting characters; skip minor ones. "
-                "Order them by importance to the story and give each one a heading with their name. "
-                "For each character describe: who they are (background, personality, motivations); "
-                "their role in the plot; their relationships to other characters and how those relationships change; "
-                "their key decisions and actions; how and why they change over the course of the book; "
-                "and what they represent in the book's themes. "
-                "End with a short overview of the most important relationships between the characters and how they shape the story. "
-                "Spoilers are expected: include revelations and the ending. "
-                "Use only what the retained text of this book states; do not mix in film adaptations, sequels or other books, "
-                "never invent details, and mark anything uncertain or interpretive as such. "
-                "Be specific, tie claims to events in the book, and do not repeat information between sections."
-                ),
+                "source_query": characters_query(title),
                 # Scoped to this book only, so pages of different books never mix
                 "tags": [book_tag(book_id)],
                 "trigger": {
@@ -440,7 +486,7 @@ def ensure_characters_page(session, bank, book_id, title, characters):
         delete_characters_page(session, bank, {"folder_id": folder_id})
         raise
 
-    return {"folder_id": folder_id, "page_id": response.json()["page_id"]}
+    return {"folder_id": folder_id, "page_id": response.json()["page_id"]}, True
 
 
 def retain(session, bank, book_id, title, authors, tags, sections):
@@ -522,20 +568,24 @@ def main():
         previous = state.get(key, {})
         title = title or posixpath.splitext(posixpath.basename(path))[0]
         if previous.get("fingerprint") == fingerprint and previous.get("tags") == tags:
-            if previous.get("characters") or not previous.get("sections"):
+            if not previous.get("sections"):
                 continue
 
         try:
             if previous.get("fingerprint") == fingerprint:
                 # Same file: the text is not re-processed, only changed tags and a missing characters page are fixed
-                if previous.get("tags") != tags:
+                changed = previous.get("tags") != tags
+                if changed:
                     update_tags(session, BANK, book_id, previous["sections"], tags)
                     print(f"updated tags of book {book_id}: {tags}", flush=True)
                 characters = previous.get("characters")
                 if previous["sections"]:
-                    characters = ensure_characters_page(
+                    characters, page_changed = ensure_characters_page(
                         session, BANK, book_id, title, characters
                     )
+                    changed = changed or page_changed
+                if not changed:
+                    continue
                 state[key] = {**previous, "tags": tags, "characters": characters}
                 save_state(state_path, state)
                 updated += 1
@@ -553,7 +603,7 @@ def main():
             else:
                 ensure_strategy(session, BANK)
                 retain(session, BANK, book_id, title, authors, tags, sections)
-                characters = ensure_characters_page(
+                characters, _ = ensure_characters_page(
                     session, BANK, book_id, title, characters
                 )
                 print(
