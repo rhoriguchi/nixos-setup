@@ -5,6 +5,7 @@ import re
 import sys
 import zipfile
 import xml.etree.ElementTree as ElementTree
+from decimal import Decimal
 from collections import Counter
 from html.parser import HTMLParser
 from urllib.parse import unquote
@@ -38,11 +39,13 @@ BOOKS_QUERY = """
     SELECT b.id, m.title,
            COALESCE(array_agg(a.name ORDER BY ba.display_order) FILTER (WHERE a.id IS NOT NULL), '{}'),
            COALESCE((
-             SELECT json_agg(json_build_array(s.id, s.name) ORDER BY s.id)
+             SELECT json_agg(json_build_array(s.id, s.name, s.series_index) ORDER BY s.id)
              FROM (
-               SELECT bs.id, bs.name FROM book_series_memberships sm JOIN book_series bs ON bs.id = sm.series_id WHERE sm.book_id = b.id
-               UNION
-               SELECT bs.id, bs.name FROM book_series bs WHERE bs.id = m.series_id
+               SELECT DISTINCT ON (u.id) u.id, u.name, u.series_index FROM (
+                 SELECT bs.id, bs.name, sm.series_index, 0 AS source FROM book_series_memberships sm JOIN book_series bs ON bs.id = sm.series_id WHERE sm.book_id = b.id
+                 UNION ALL
+                 SELECT bs.id, bs.name, m.series_index, 1 FROM book_series bs WHERE bs.id = m.series_id
+               ) u ORDER BY u.id, (u.series_index IS NULL), u.source
              ) s
            ), '[]'::json),
            f.absolute_path, COALESCE(f.file_hash, f.size_bytes::text || ':' || f.mtime::text)
@@ -59,7 +62,7 @@ BOOKS_QUERY = """
       SELECT 1 FROM user_book_status s JOIN users u ON u.id = s.user_id AND u.active
       WHERE s.book_id = b.id AND s.status IN ('reading', 'rereading')
     )
-    GROUP BY b.id, m.title, m.series_id, f.absolute_path, f.file_hash, f.size_bytes, f.mtime
+    GROUP BY b.id, m.title, m.series_id, m.series_index, f.absolute_path, f.file_hash, f.size_bytes, f.mtime
     ORDER BY b.id
 """
 
@@ -303,20 +306,35 @@ def epub_sections(path):
 
 
 def book_tag(book_id):
-    return f"book:{book_id}"
+    return f"book-id:{book_id}"
 
 
-def book_tags(book_id, series):
-    """The shared tag, the per-book tag, and a name tag and an id tag per series the book is in"""
-    names = sorted({" ".join(name.split()) for _, name in series} - {""})
+def format_series_index(series_index):
+    """Two digit whole part so folders sort in series order; fractions are kept: 0.5 -> 00.5"""
+    whole, _, fraction = format(Decimal(series_index).normalize(), "f").partition(".")
+    return f"{whole:0>2}.{fraction}" if fraction else f"{whole:0>2}"
+
+
+def book_tags(book_id, title, series):
+    """The shared tag, the book id and title tags, and an id tag and a name tag per series the book is in"""
+    names = sorted({" ".join(name.split()) for _, name, _ in series} - {""})
     return [
         *TAGS,
         book_tag(book_id),
-        *(f"series:{name}" for name in names),
+        f"title:{' '.join(title.split())}",
         *(
             f"series-id:{series_id}"
-            for series_id in sorted(series_id for series_id, _ in series)
+            for series_id in sorted(series_id for series_id, _, _ in series)
         ),
+        *(f"series:{name}" for name in names),
+    ]
+
+
+def book_scopes(book_id, series):
+    """Observations are built per book and per series, so book pages and series pages each find their own"""
+    return [
+        [book_tag(book_id)],
+        *([f"series-id:{series_id}"] for series_id in sorted(s[0] for s in series)),
     ]
 
 
@@ -388,11 +406,20 @@ def delete_documents(book_id, numbers):
 
 
 def delete_pages(book_state):
-    """Deletes the folder of a book, which removes its pages and their mental models"""
+    """Deletes the folder of a book, which removes its pages and their mental models, and its series folder once that is empty"""
     folder_id = book_state.get("folder_id")
     if folder_id:
         # A folder that was never created is already gone
         request("DELETE", f"/pages/nodes/{folder_id}", allow_missing=True)
+
+    series_folder_id = book_state.get("series_folder_id")
+    if series_folder_id:
+        tree = request("GET", "/pages/tree").json()
+        series_folder = find_node(tree["roots"], series_folder_id)
+        if series_folder and not any(
+            node["kind"] == "folder" for node in series_folder.get("children") or []
+        ):
+            request("DELETE", f"/pages/nodes/{series_folder_id}", allow_missing=True)
 
 
 CHARACTERS_QUERY = """Write a comprehensive character guide to '{title}'.
@@ -515,9 +542,24 @@ Bring together the book's narrative, themes, ideas, and ending. Explain what mak
 
 PAGES = {"Characters": CHARACTERS_QUERY, "Summary": SUMMARY_QUERY}
 
+SERIES_NOTE = """
 
-def page_query(name, title):
-    return PAGES[name].format(title=title)
+## Series Scope
+
+- This guide covers the whole book series, not a single book. The retained text consists of several books of the series; wherever these instructions say "the book", read "the series".
+- The reader may not have finished the series and must be able to stop reading at the end of any book without being spoiled. Organize every section above so that its content is split into one sub-heading per book (`### Book <number>: <title>`), in reading order, and write everything about a book only under its own sub-heading.
+- Never mention events, revelations, character fates, deaths, relationships, or changes that happen in a later book under an earlier book's sub-heading. Describe each character, relationship, and theme as it stands at the end of that book, and put later developments under the later book.
+- Name the book of origin for every event or fact. Unnumbered or unnamed books must still be labelled by title.
+- Anything that spans the whole series or reveals the ending of the final book (overall interpretation, final fates, series-wide themes) goes into the last sub-heading of the section, titled `### Whole Series (spoils all books)`.
+- Spoilers are expected, but only for books at or before the sub-heading the reader is currently under.
+"""
+
+SERIES_PAGES = {name: query + SERIES_NOTE for name, query in PAGES.items()}
+PLACEMENT_KEYS = ("folder_id", "folder_name", "series_id", "series_folder_id")
+
+
+def page_query(queries, name, title):
+    return queries[name].format(title=title)
 
 
 def find_node(nodes, node_id):
@@ -530,18 +572,18 @@ def find_node(nodes, node_id):
     return None
 
 
-def sync_page_query(title, name, page_id):
-    """Points the page at the current query and regenerates it when the stored query differs"""
-    query_text = page_query(name, title)
+def sync_page_query(queries, tag, title, name, page_id):
+    """Points the page at the current query and scope tag and regenerates it when either differs"""
+    query_text = page_query(queries, name, title)
 
     page = request("GET", f"/pages/{page_id}").json()
-    if page.get("description") == query_text:
+    if page.get("description") == query_text and page.get("tags") == [tag]:
         return False
 
     request(
         "PATCH",
         f"/pages/nodes/{page_id}",
-        json={"source_query": query_text},
+        json={"source_query": query_text, "tags": [tag]},
     )
 
     tree = request("GET", "/pages/tree").json()
@@ -555,16 +597,16 @@ def sync_page_query(title, name, page_id):
     return True
 
 
-def create_page(book_id, title, name, folder_id):
+def create_page(queries, tag, title, name, folder_id):
     response = request(
         "POST",
         "/pages",
         json={
             "name": name,
             "parent_id": folder_id,
-            "source_query": page_query(name, title),
-            # Scoped to this book only, so pages of different books never mix
-            "tags": [book_tag(book_id)],
+            "source_query": page_query(queries, name, title),
+            # Scoped to one book or series only, so pages never mix
+            "tags": [tag],
             "trigger": {
                 "refresh_after_consolidation": True,
                 "min_refresh_interval_seconds": PAGE_REFRESH_INTERVAL_SECONDS,
@@ -574,36 +616,125 @@ def create_page(book_id, title, name, folder_id):
     return response.json()["page_id"]
 
 
-def ensure_pages(book_id, title, previous):
-    """Creates the missing pages of a book in a folder named after it and syncs the queries of the existing ones; returns the folder id, the page ids by name and whether anything changed"""
-    folder_id = previous.get("folder_id")
+def ensure_series_pages(series_id, series_name, series_folder_id):
+    """Creates the missing pages of a series in its folder and syncs the queries of the existing ones"""
+    title = f"{' '.join(series_name.split())} (book series)"
+    tree = request("GET", "/pages/tree").json()
+    folder = find_node(tree["roots"], series_folder_id)
+    existing = {
+        node["name"]: node["id"]
+        for node in (folder.get("children") or [])
+        if node["kind"] == "page"
+    }
+    for name in SERIES_PAGES:
+        if name in existing:
+            sync_page_query(
+                SERIES_PAGES, f"series-id:{series_id}", title, name, existing[name]
+            )
+        else:
+            create_page(
+                SERIES_PAGES, f"series-id:{series_id}", title, name, series_folder_id
+            )
+            print(f"created {name} page of '{title}'", flush=True)
+
+
+def ensure_series_folder(series_id, series_name):
+    name = f"{' '.join(series_name.split())} (#{series_id})"
+    tree = request("GET", "/pages/tree").json()
+    for node in tree["roots"]:
+        if node["kind"] == "folder" and node["name"] == name:
+            return node["id"]
+    return request("POST", "/pages/folders", json={"name": name}).json()["id"]
+
+
+def ensure_pages(book_id, title, series, previous):
+    """Creates the missing pages of a book in a folder named after it, inside a folder of its series if it has one, and syncs the queries of the existing ones; returns the placement (folder ids and series id), the page ids by name and whether anything changed"""
+    series_id, series_name, series_index = series[0] if series else (None, None, None)
+    folder_name = f"{title} (#{book_id})"
+    if series_index is not None:
+        folder_name = f"{format_series_index(series_index)} - {folder_name}"
+    changed_name = False
+    placement = {
+        "folder_id": previous.get("folder_id"),
+        "series_id": series_id,
+        "series_folder_id": previous.get("series_folder_id"),
+        "folder_name": folder_name,
+    }
     pages = dict(previous.get("pages") or {})
-    new_folder = folder_id is None
-    changed = new_folder
+
+    # A book that changed series moves in place so its generated pages are kept; recreating is the fallback
+    if placement["folder_id"] and previous.get("series_id") != series_id:
+        old_series_folder_id = placement["series_folder_id"]
+        try:
+            placement["series_folder_id"] = (
+                ensure_series_folder(series_id, series_name)
+                if series_id is not None
+                else None
+            )
+            request(
+                "PATCH",
+                f"/pages/nodes/{placement['folder_id']}",
+                json={"parent_id": placement["series_folder_id"]},
+            )
+            delete_pages({"series_folder_id": old_series_folder_id})
+        except Exception as e:
+            print(
+                f"failed to move book {book_id}, recreating its pages: {e}",
+                file=sys.stderr,
+                flush=True,
+            )
+            delete_pages(previous)
+            placement.update(folder_id=None, series_folder_id=None)
+            pages = {}
+
+    if placement["folder_id"] and previous.get("folder_name") != folder_name:
+        request(
+            "PATCH",
+            f"/pages/nodes/{placement['folder_id']}",
+            json={"name": folder_name},
+        )
+        changed_name = True
+
+    new_folder = placement["folder_id"] is None
+    changed = new_folder or changed_name or previous.get("series_id") != series_id
 
     if new_folder:
+        if series_id is not None:
+            placement["series_folder_id"] = ensure_series_folder(series_id, series_name)
         # Folder names are unique, so two books with the same title must not collide
-        folder_id = request(
-            "POST", "/pages/folders", json={"name": f"{title} (#{book_id})"}
+        placement["folder_id"] = request(
+            "POST",
+            "/pages/folders",
+            json={
+                "name": folder_name,
+                "parent_id": placement["series_folder_id"],
+            },
         ).json()["id"]
+
+    if series_id is not None:
+        ensure_series_pages(series_id, series_name, placement["series_folder_id"])
 
     try:
         for name in PAGES:
             if name in pages:
-                changed |= sync_page_query(title, name, pages[name])
+                changed |= sync_page_query(
+                    PAGES, book_tag(book_id), title, name, pages[name]
+                )
             else:
-                pages[name] = create_page(book_id, title, name, folder_id)
+                pages[name] = create_page(
+                    PAGES, book_tag(book_id), title, name, placement["folder_id"]
+                )
                 changed = True
     except Exception:
         # An empty folder would be duplicated by the retry
         if new_folder:
-            delete_pages({"folder_id": folder_id})
+            delete_pages(placement)
         raise
 
-    return folder_id, pages, changed
+    return placement, pages, changed
 
 
-def retain(book_id, title, authors, tags, sections):
+def retain(book_id, title, authors, tags, scopes, sections):
     # Async batches reject items sharing a document id, so each section is its own document; a stable id makes a retry replace it
     byline = f"Book '{title}' by {', '.join(authors)}" if authors else f"Book '{title}'"
     request(
@@ -623,7 +754,7 @@ def retain(book_id, title, authors, tags, sections):
                     },
                     "timestamp": "unset",
                     "tags": tags,
-                    "observation_scopes": [[book_tag(book_id)]],
+                    "observation_scopes": scopes,
                     "strategy": STRATEGY_NAME,
                 }
                 for number, (section_title, text) in enumerate(sections, start=1)
@@ -665,27 +796,29 @@ def remove_deleted_books(state, state_path, books):
     return removed, failures
 
 
-def refresh_book(previous, book_id, title, tags):
+def refresh_book(previous, book_id, title, series, tags):
     """Same file: the text is not re-processed, only changed tags and a missing page are fixed; returns the new state or None when nothing changed"""
     changed = previous.get("tags") != tags
     if changed:
         update_tags(book_id, previous["sections"], tags)
         print(f"updated tags of book {book_id}: {tags}", flush=True)
 
-    folder_id = previous.get("folder_id")
+    placement = {key: previous.get(key) for key in PLACEMENT_KEYS}
     pages = previous.get("pages") or {}
     if previous["sections"]:
-        folder_id, pages, page_changed = ensure_pages(book_id, title, previous)
+        placement, pages, page_changed = ensure_pages(book_id, title, series, previous)
         changed = changed or page_changed
 
     if not changed:
         return None
-    return {**previous, "tags": tags, "folder_id": folder_id, "pages": pages}
+    return {**previous, "tags": tags, **placement, "pages": pages}
 
 
-def index_book(previous, book_id, title, authors, tags, path, fingerprint):
+def index_book(
+    previous, book_id, title, authors, series, tags, scopes, path, fingerprint
+):
     sections = epub_sections(path)
-    folder_id = previous.get("folder_id")
+    placement = {key: previous.get(key) for key in PLACEMENT_KEYS}
     pages = previous.get("pages") or {}
 
     if sum(len(text) for _, text in sections) < MIN_BOOK_CHARS:
@@ -696,8 +829,11 @@ def index_book(previous, book_id, title, authors, tags, path, fingerprint):
         )
     else:
         ensure_strategy()
-        retain(book_id, title, authors, tags, sections)
-        folder_id, pages, _ = ensure_pages(book_id, title, previous)
+        if previous.get("scopes") != scopes:
+            # Retaining unchanged text is a metadata-only update that keeps the old observation scopes, so the documents are stored again from scratch
+            delete_documents(book_id, range(1, previous.get("sections", 0) + 1))
+        retain(book_id, title, authors, tags, scopes, sections)
+        placement, pages, _ = ensure_pages(book_id, title, series, previous)
         print(
             f"retained book {book_id} '{title}' with tags {tags}: {len(sections)} sections",
             flush=True,
@@ -707,13 +843,14 @@ def index_book(previous, book_id, title, authors, tags, path, fingerprint):
     delete_documents(book_id, range(len(sections) + 1, previous.get("sections", 0) + 1))
     if not sections:
         delete_pages(previous)
-        folder_id, pages = None, {}
+        placement, pages = dict.fromkeys(PLACEMENT_KEYS), {}
 
     return {
         "fingerprint": fingerprint,
+        "scopes": scopes,
         "tags": tags,
         "sections": len(sections),
-        "folder_id": folder_id,
+        **placement,
         "pages": pages,
     }
 
@@ -723,21 +860,25 @@ def sync_book(state, state_path, row):
     book_id, title, authors, series, path, fingerprint = row
 
     key = str(book_id)
-    tags = book_tags(book_id, series)
     previous = state.get(key, {})
     title = title or posixpath.splitext(posixpath.basename(path))[0]
-    same_file = previous.get("fingerprint") == fingerprint
+    tags = book_tags(book_id, title, series)
+    scopes = book_scopes(book_id, series)
+    # A changed scope list only takes effect on newly retained text, so the book is retained again
+    same_file = (
+        previous.get("fingerprint") == fingerprint and previous.get("scopes") == scopes
+    )
 
     if same_file and previous.get("tags") == tags and not previous.get("sections"):
         return None
 
     if same_file:
-        new_state = refresh_book(previous, book_id, title, tags)
+        new_state = refresh_book(previous, book_id, title, series, tags)
         if new_state is None:
             return None
     else:
         new_state = index_book(
-            previous, book_id, title, authors, tags, path, fingerprint
+            previous, book_id, title, authors, series, tags, scopes, path, fingerprint
         )
 
     state[key] = new_state
