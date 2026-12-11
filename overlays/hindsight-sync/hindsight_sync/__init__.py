@@ -169,6 +169,37 @@ class Hindsight:
         # A node that was never created is already gone
         self.request("DELETE", f"/pages/nodes/{node_id}", allow_missing=True)
 
+    def delete_pages_except(self, names, parent_id=None):
+        """Deletes the pages directly under the parent, or at the root, whose name is not in names; folders are kept; returns the deleted names"""
+        nodes = self.page_tree(detail="basic")
+        if parent_id is not None:
+            nodes = (find_node(nodes, parent_id) or {}).get("children") or []
+        stale = [
+            node
+            for node in nodes
+            if node["kind"] == "page" and node["name"] not in names
+        ]
+        for node in stale:
+            self.delete_node(node["id"])
+        return [node["name"] for node in stale]
+
+    def delete_folders_except(self, folder_ids):
+        """Deletes the folders, with everything in them, whose id is not in folder_ids; the folders inside a kept folder are checked too; returns the deleted names"""
+        deleted = []
+
+        def walk(nodes):
+            for node in nodes:
+                if node["kind"] != "folder":
+                    continue
+                if node["id"] in folder_ids:
+                    walk(node.get("children") or [])
+                else:
+                    self.delete_node(node["id"])
+                    deleted.append(node["name"])
+
+        walk(self.page_tree(detail="basic"))
+        return deleted
+
     def delete_folder_without_subfolders(self, folder_id):
         folder = find_node(self.page_tree(), folder_id)
         if folder and not any(
