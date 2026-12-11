@@ -11,7 +11,7 @@ from html.parser import HTMLParser
 from urllib.parse import unquote
 
 import psycopg2
-import requests
+from hindsight_sync import Hindsight, load_json, save_json
 
 DATABASE_URL = "@databaseUrl@"
 HINDSIGHT_API_URL = "@hindsightApiUrl@"
@@ -25,7 +25,7 @@ MIN_BOOK_CHARS = 1000
 REQUEST_TIMEOUT_SECONDS = 60 * 5
 PAGE_REFRESH_INTERVAL_SECONDS = 60 * 30
 STATE_FILE = "synced-books.json"
-SESSION = requests.session()
+HINDSIGHT = Hindsight(HINDSIGHT_API_URL, BANK, REQUEST_TIMEOUT_SECONDS)
 
 HTML_MEDIA_TYPES = ("application/xhtml+xml", "text/html")
 NCX_MEDIA_TYPE = "application/x-dtbncx+xml"
@@ -67,16 +67,22 @@ BOOKS_QUERY = """
 """
 
 
+# Books of a series share its pages, so each page is looked up once per run
+SERIES_PAGE_IDS = {}
+
+CHARACTERS_QUERY = @charactersQuery@
+SUMMARY_QUERY = @summaryQuery@
+SERIES_NOTE = @seriesNote@
+
+PAGES = {"Characters": CHARACTERS_QUERY, "Summary": SUMMARY_QUERY}
+SERIES_PAGES = {name: f"{query}\n\n{SERIES_NOTE}" for name, query in PAGES.items()}
+PLACEMENT_KEYS = ("folder_id", "folder_name", "series_id", "series_folder_id")
+
+
 def load_state(path):
-    try:
-        with open(path) as f:
-            state = {
-                key: value
-                for key, value in json.load(f).items()
-                if isinstance(value, dict)
-            }
-    except FileNotFoundError:
-        return {}
+    state = {
+        key: value for key, value in load_json(path).items() if isinstance(value, dict)
+    }
 
     for value in state.values():
         if "characters" in value:
@@ -85,13 +91,6 @@ def load_state(path):
             value["pages"] = {"Characters": old["page_id"]} if old else {}
 
     return state
-
-
-def save_state(path, state):
-    temporary_path = f"{path}.tmp"
-    with open(temporary_path, "w") as f:
-        json.dump(state, f)
-    os.replace(temporary_path, path)
 
 
 def local_name(tag):
@@ -350,39 +349,6 @@ def query(sql, parameters=None):
         connection.close()
 
 
-def request(method, path, allow_missing=False, **kwargs):
-    response = SESSION.request(
-        method,
-        f"{HINDSIGHT_API_URL}/v1/default/banks/{BANK}{path}",
-        timeout=REQUEST_TIMEOUT_SECONDS,
-        **kwargs,
-    )
-    if not (allow_missing and response.status_code == 404) and not response.ok:
-        raise RuntimeError(
-            f"{response.status_code} {response.reason}: {response.text[:1000]}"
-        )
-    return response
-
-
-def ensure_strategy():
-    response = request("GET", "/config", allow_missing=True)
-
-    # A missing bank is created by the PATCH below
-    existing = {}
-    if response.status_code != 404:
-        overrides = response.json().get("overrides") or {}
-        existing = overrides.get("retain_strategies") or {}
-
-    if existing.get(STRATEGY_NAME) == STRATEGY:
-        return
-
-    request(
-        "PATCH",
-        "/config",
-        json={"updates": {"retain_strategies": {**existing, STRATEGY_NAME: STRATEGY}}},
-    )
-
-
 def document_id(book_id, number):
     return f"bookorbit-book-{book_id}-{number:04d}"
 
@@ -390,261 +356,61 @@ def document_id(book_id, number):
 def update_tags(book_id, count, tags):
     for number in range(1, count + 1):
         # A 404 means the section is still queued; failing keeps the old tags in state so the next run retries
-        request(
-            "PATCH",
-            f"/documents/{document_id(book_id, number)}",
-            json={"tags": tags},
-        )
+        HINDSIGHT.set_document_tags(document_id(book_id, number), tags)
 
 
 def delete_documents(book_id, numbers):
     for number in numbers:
-        # A section that was never stored is already gone
-        request(
-            "DELETE", f"/documents/{document_id(book_id, number)}", allow_missing=True
-        )
+        HINDSIGHT.delete_document(document_id(book_id, number))
 
 
 def delete_pages(book_state):
     """Deletes the folder of a book, which removes its pages and their mental models, and its series folder once that is empty"""
     folder_id = book_state.get("folder_id")
     if folder_id:
-        # A folder that was never created is already gone
-        request("DELETE", f"/pages/nodes/{folder_id}", allow_missing=True)
+        HINDSIGHT.delete_node(folder_id)
 
     series_folder_id = book_state.get("series_folder_id")
     if series_folder_id:
-        tree = request("GET", "/pages/tree").json()
-        series_folder = find_node(tree["roots"], series_folder_id)
-        if series_folder and not any(
-            node["kind"] == "folder" for node in series_folder.get("children") or []
-        ):
-            request("DELETE", f"/pages/nodes/{series_folder_id}", allow_missing=True)
-
-
-CHARACTERS_QUERY = """Write a comprehensive character guide to '{title}'.
-
-Create a structured, detailed reference to the people and other significant figures in the book. The result should serve as an authoritative guide to who they are, what they do, and why they matter, not merely a list of names.
-
-Organize the guide into the following sections:
-
-## Overview
-
-Briefly describe the cast as a whole: who the central figures are, how the characters are grouped (families, factions, allies, opponents), and what role the cast plays in the book's story or argument.
-
-## Major Characters
-
-Give each major character (protagonists, antagonists, and the most significant supporting characters) their own heading with their name, ordered by importance to the book. For each one cover:
-
-- Who they are: background, personality, motivations, and desires.
-- Their role in the plot and the key decisions and actions that shape events.
-- How and why they change over the course of the book.
-- What they represent in the book's themes.
-
-## Supporting Characters
-
-Cover the less central but still meaningful characters more briefly, each with a heading and a short account of who they are and what they contribute. Skip incidental or minor figures.
-
-## Relationships and Dynamics
-
-Explain the most important relationships between characters (alliances, rivalries, family ties, romances, mentorships, conflicts) and how those relationships begin, evolve, and end. Show how they drive the plot and reinforce or challenge the book's themes.
-
-## Character Arcs and Turning Points
-
-Identify the moments that most change a character or their relationships: key decisions, revelations, losses, and confrontations. Explain why each matters.
-
-## Fates and Significance
-
-Explain what happens to each major character by the end of the book, and what their outcome reveals about the book's meaning. Include ambiguities and alternative interpretations where appropriate.
-
-## Guidelines
-
-- Spoilers are expected. Cover the entire book, including major revelations and the ending.
-- Be comprehensive but selective: prioritize characters and details essential to understanding the book.
-- Ground explanations and interpretations in specific events, passages, or details from the book.
-- Explain why things matter, not just what happens.
-- Distinguish factual information explicitly stated in the book from interpretation and inference.
-- Use only the retained text of this book. Do not introduce information from adaptations, sequels, other books, reviews, or external sources.
-- Never invent details. Mark uncertain information and interpretations as such.
-- Avoid repetition between sections. Each section should contribute something distinct.
-- Use clear headings and well-organized prose.
-- Adapt the structure appropriately for fiction, nonfiction, memoir, biography, and other book types; for books with few or no characters, focus on the real people, figures, or voices the book discusses.
-"""
-
-SUMMARY_QUERY = """Write a comprehensive book guide to '{title}'.
-
-Create a structured, detailed overview that captures the book's complete narrative, central ideas, themes, and significance. The result should serve as an authoritative reference to the book, not merely a short synopsis.
-
-Organize the guide into the following sections:
-
-## Overview
-
-Explain what the book is about, its premise, setting, central conflict, and overarching subject. Identify its genre and the kind of story or argument it presents. Give enough context for someone unfamiliar with the book to understand what follows.
-
-## Plot Summary
-
-Provide a detailed, chronological account of the entire book, from beginning to end.
-
-- Cover all major events, turning points, conflicts, revelations, and developments.
-- Explain how events connect and how earlier events influence later ones.
-- Include important subplots and explain how they relate to the main narrative.
-- Capture the buildup, climax, resolution, and ending.
-- For nonfiction, replace the narrative chronology with a structured account of the major arguments, discoveries, and conclusions.
-
-## Key Themes
-
-Identify and explain the book's most important themes and recurring ideas.
-
-- Explain what each theme means in the context of the book.
-- Show how it develops throughout the book.
-- Connect themes to specific events, characters, relationships, conflicts, or arguments.
-- Explain how different themes relate to and reinforce or contradict one another.
-- Distinguish central themes from minor or incidental observations.
-
-## Major Ideas and Messages
-
-Explain the central ideas, questions, messages, and insights the author explores. Describe what the book ultimately communicates, argues, or invites the reader to consider. Distinguish between explicit messages and reasonable interpretations.
-
-## Structure and Narrative
-
-Explain how the book is organized and how its structure contributes to its effect. Cover relevant aspects such as narrative perspective, chronology, framing devices, chapter organization, multiple storylines, changes in perspective, and significant structural techniques.
-
-## Setting and World
-
-Describe the important locations, historical periods, social environments, and broader context in which the book takes place. Explain how the setting influences the events, conflicts, atmosphere, and themes.
-
-## Important Events and Turning Points
-
-Identify the most consequential events in the book and explain why they matter. Focus on events that change the direction of the story, reveal important information, transform relationships, or advance the central ideas.
-
-## Ending and Its Significance
-
-Explain the ending in detail, including how the central conflicts are resolved or left unresolved. Discuss what the ending reveals about the book's characters, themes, and overall meaning. Include ambiguities and alternative interpretations where appropriate.
-
-## Overall Interpretation
-
-Bring together the book's narrative, themes, ideas, and ending. Explain what makes the book distinctive, what it ultimately explores, and how its different elements work together.
-
-## Guidelines
-
-- Spoilers are expected. Cover the entire book, including major revelations and the ending.
-- Be comprehensive but selective: prioritize information essential to understanding the book.
-- Ground explanations and interpretations in specific events, passages, arguments, or details from the book.
-- Explain why things matter, not just what happens.
-- Distinguish factual information explicitly stated in the book from interpretation and inference.
-- Use only the retained text of this book. Do not introduce information from adaptations, sequels, other books, reviews, or external sources.
-- Never invent details. Mark uncertain information and interpretations as such.
-- Preserve the author's intended meaning and avoid oversimplifying complex or ambiguous ideas.
-- Avoid repetition between sections. Each section should contribute something distinct.
-- Use clear headings and well-organized prose.
-- Adapt the structure appropriately for fiction, nonfiction, memoir, biography, philosophy, and other book types. Do not force narrative-specific sections onto books where they do not apply.
-"""
-
-PAGES = {"Characters": CHARACTERS_QUERY, "Summary": SUMMARY_QUERY}
-
-SERIES_NOTE = """
-
-## Series Scope
-
-- This guide covers the whole book series, not a single book. The retained text consists of several books of the series; wherever these instructions say "the book", read "the series".
-- The reader may not have finished the series and must be able to stop reading at the end of any book without being spoiled. Organize every section above so that its content is split into one sub-heading per book (`### Book <number>: <title>`), in reading order, and write everything about a book only under its own sub-heading.
-- Never mention events, revelations, character fates, deaths, relationships, or changes that happen in a later book under an earlier book's sub-heading. Describe each character, relationship, and theme as it stands at the end of that book, and put later developments under the later book.
-- Name the book of origin for every event or fact. Unnumbered or unnamed books must still be labelled by title.
-- Anything that spans the whole series or reveals the ending of the final book (overall interpretation, final fates, series-wide themes) goes into the last sub-heading of the section, titled `### Whole Series (spoils all books)`.
-- Spoilers are expected, but only for books at or before the sub-heading the reader is currently under.
-"""
-
-SERIES_PAGES = {name: query + SERIES_NOTE for name, query in PAGES.items()}
-PLACEMENT_KEYS = ("folder_id", "folder_name", "series_id", "series_folder_id")
+        HINDSIGHT.delete_folder_without_subfolders(series_folder_id)
 
 
 def page_query(queries, name, title):
     return queries[name].format(title=title)
 
 
-def find_node(nodes, node_id):
-    for node in nodes:
-        if node["id"] == node_id:
-            return node
-        found = find_node(node.get("children") or [], node_id)
-        if found:
-            return found
-    return None
-
-
-def sync_page_query(queries, tag, title, name, page_id):
-    """Points the page at the current query and scope tag and regenerates it when either differs"""
-    query_text = page_query(queries, name, title)
-
-    page = request("GET", f"/pages/{page_id}").json()
-    if page.get("description") == query_text and page.get("tags") == [tag]:
-        return False
-
-    request(
-        "PATCH",
-        f"/pages/nodes/{page_id}",
-        json={"source_query": query_text, "tags": [tag]},
+def sync_page(queries, tag, title, name, parent_id, page_id=None):
+    """Creates the page or points it at the current query and scope tag, which scopes it to one book or series so pages never mix"""
+    page_id, action = HINDSIGHT.sync_page(
+        name,
+        page_query(queries, name, title),
+        PAGE_REFRESH_INTERVAL_SECONDS,
+        parent_id=parent_id,
+        tags=[tag],
+        page_id=page_id,
     )
-
-    tree = request("GET", "/pages/tree").json()
-    node = find_node(tree["roots"], page_id)
-    request(
-        "POST",
-        f"/mental-models/{node['mental_model_id']}/refresh",
-        json={"mode": "full"},
-    )
-    print(f"updated {name} page of '{title}'", flush=True)
-    return True
-
-
-def create_page(queries, tag, title, name, folder_id):
-    response = request(
-        "POST",
-        "/pages",
-        json={
-            "name": name,
-            "parent_id": folder_id,
-            "source_query": page_query(queries, name, title),
-            # Scoped to one book or series only, so pages never mix
-            "tags": [tag],
-            "trigger": {
-                "refresh_after_consolidation": True,
-                "min_refresh_interval_seconds": PAGE_REFRESH_INTERVAL_SECONDS,
-            },
-        },
-    )
-    return response.json()["page_id"]
+    if action:
+        print(f"{action} {name} page of '{title}'", flush=True)
+    return page_id, action
 
 
 def ensure_series_pages(series_id, series_name, series_folder_id):
     """Creates the missing pages of a series in its folder and syncs the queries of the existing ones"""
     title = f"{' '.join(series_name.split())} (book series)"
-    tree = request("GET", "/pages/tree").json()
-    folder = find_node(tree["roots"], series_folder_id)
-    existing = {
-        node["name"]: node["id"]
-        for node in (folder.get("children") or [])
-        if node["kind"] == "page"
-    }
     for name in SERIES_PAGES:
-        if name in existing:
-            sync_page_query(
-                SERIES_PAGES, f"series-id:{series_id}", title, name, existing[name]
-            )
-        else:
-            create_page(
-                SERIES_PAGES, f"series-id:{series_id}", title, name, series_folder_id
-            )
-            print(f"created {name} page of '{title}'", flush=True)
+        key = (series_folder_id, name)
+        SERIES_PAGE_IDS[key], _ = sync_page(
+            SERIES_PAGES,
+            f"series-id:{series_id}",
+            title,
+            name,
+            series_folder_id,
+            SERIES_PAGE_IDS.get(key),
+        )
 
 
 def ensure_series_folder(series_id, series_name):
-    name = f"{' '.join(series_name.split())} (#{series_id})"
-    tree = request("GET", "/pages/tree").json()
-    for node in tree["roots"]:
-        if node["kind"] == "folder" and node["name"] == name:
-            return node["id"]
-    return request("POST", "/pages/folders", json={"name": name}).json()["id"]
+    return HINDSIGHT.sync_folder(f"{' '.join(series_name.split())} (#{series_id})")[0]
 
 
 def ensure_pages(book_id, title, series, previous):
@@ -653,7 +419,6 @@ def ensure_pages(book_id, title, series, previous):
     folder_name = f"{title} (#{book_id})"
     if series_index is not None:
         folder_name = f"{format_series_index(series_index)} - {folder_name}"
-    changed_name = False
     placement = {
         "folder_id": previous.get("folder_id"),
         "series_id": series_id,
@@ -661,23 +426,28 @@ def ensure_pages(book_id, title, series, previous):
         "folder_name": folder_name,
     }
     pages = dict(previous.get("pages") or {})
+    series_changed = previous.get("series_id") != series_id
 
     # A book that changed series moves in place so its generated pages are kept; recreating is the fallback
-    if placement["folder_id"] and previous.get("series_id") != series_id:
+    if placement["folder_id"] and (
+        series_changed or previous.get("folder_name") != folder_name
+    ):
         old_series_folder_id = placement["series_folder_id"]
         try:
-            placement["series_folder_id"] = (
-                ensure_series_folder(series_id, series_name)
-                if series_id is not None
-                else None
+            if series_changed:
+                placement["series_folder_id"] = (
+                    ensure_series_folder(series_id, series_name)
+                    if series_id is not None
+                    else None
+                )
+            HINDSIGHT.sync_folder(
+                folder_name, placement["series_folder_id"], placement["folder_id"]
             )
-            request(
-                "PATCH",
-                f"/pages/nodes/{placement['folder_id']}",
-                json={"parent_id": placement["series_folder_id"]},
-            )
-            delete_pages({"series_folder_id": old_series_folder_id})
+            if series_changed:
+                delete_pages({"series_folder_id": old_series_folder_id})
         except Exception as e:
+            if not series_changed:
+                raise
             print(
                 f"failed to move book {book_id}, recreating its pages: {e}",
                 file=sys.stderr,
@@ -687,47 +457,37 @@ def ensure_pages(book_id, title, series, previous):
             placement.update(folder_id=None, series_folder_id=None)
             pages = {}
 
-    if placement["folder_id"] and previous.get("folder_name") != folder_name:
-        request(
-            "PATCH",
-            f"/pages/nodes/{placement['folder_id']}",
-            json={"name": folder_name},
-        )
-        changed_name = True
-
     new_folder = placement["folder_id"] is None
-    changed = new_folder or changed_name or previous.get("series_id") != series_id
+    changed = (
+        new_folder or series_changed or previous.get("folder_name") != folder_name
+    )
+    created_folder = False
 
     if new_folder:
         if series_id is not None:
             placement["series_folder_id"] = ensure_series_folder(series_id, series_name)
-        # Folder names are unique, so two books with the same title must not collide
-        placement["folder_id"] = request(
-            "POST",
-            "/pages/folders",
-            json={
-                "name": folder_name,
-                "parent_id": placement["series_folder_id"],
-            },
-        ).json()["id"]
+        placement["folder_id"], action = HINDSIGHT.sync_folder(
+            folder_name, placement["series_folder_id"]
+        )
+        created_folder = action == "created"
 
     if series_id is not None:
         ensure_series_pages(series_id, series_name, placement["series_folder_id"])
 
     try:
         for name in PAGES:
-            if name in pages:
-                changed |= sync_page_query(
-                    PAGES, book_tag(book_id), title, name, pages[name]
-                )
-            else:
-                pages[name] = create_page(
-                    PAGES, book_tag(book_id), title, name, placement["folder_id"]
-                )
-                changed = True
+            pages[name], action = sync_page(
+                PAGES,
+                book_tag(book_id),
+                title,
+                name,
+                placement["folder_id"],
+                pages.get(name),
+            )
+            changed = changed or action is not None
     except Exception:
         # An empty folder would be duplicated by the retry
-        if new_folder:
+        if created_folder:
             delete_pages(placement)
         raise
 
@@ -737,29 +497,24 @@ def ensure_pages(book_id, title, series, previous):
 def retain(book_id, title, authors, tags, scopes, sections):
     # Async batches reject items sharing a document id, so each section is its own document; a stable id makes a retry replace it
     byline = f"Book '{title}' by {', '.join(authors)}" if authors else f"Book '{title}'"
-    request(
-        "POST",
-        "/memories",
-        json={
-            "async": True,
-            "items": [
-                {
-                    "content": text,
-                    "document_id": document_id(book_id, number),
-                    "context": f"{byline}, section '{section_title}'",
-                    "metadata": {
-                        "book_id": str(book_id),
-                        "title": title,
-                        "section": section_title,
-                    },
-                    "timestamp": "unset",
-                    "tags": tags,
-                    "observation_scopes": scopes,
-                    "strategy": STRATEGY_NAME,
-                }
-                for number, (section_title, text) in enumerate(sections, start=1)
-            ],
-        },
+    HINDSIGHT.retain(
+        [
+            {
+                "content": text,
+                "document_id": document_id(book_id, number),
+                "context": f"{byline}, section '{section_title}'",
+                "metadata": {
+                    "book_id": str(book_id),
+                    "title": title,
+                    "section": section_title,
+                },
+                "timestamp": "unset",
+                "tags": tags,
+                "observation_scopes": scopes,
+                "strategy": STRATEGY_NAME,
+            }
+            for number, (section_title, text) in enumerate(sections, start=1)
+        ]
     )
 
 
@@ -786,7 +541,7 @@ def remove_deleted_books(state, state_path, books):
             delete_documents(key, range(1, state[key]["sections"] + 1))
             delete_pages(state[key])
             del state[key]
-            save_state(state_path, state)
+            save_json(state_path, state)
             removed += 1
             print(f"removed deleted book {key}", flush=True)
         except Exception as e:
@@ -828,7 +583,7 @@ def index_book(
             flush=True,
         )
     else:
-        ensure_strategy()
+        HINDSIGHT.ensure_retain_strategy(STRATEGY_NAME, STRATEGY)
         if previous.get("scopes") != scopes:
             # Retaining unchanged text is a metadata-only update that keeps the old observation scopes, so the documents are stored again from scratch
             delete_documents(book_id, range(1, previous.get("sections", 0) + 1))
@@ -882,7 +637,7 @@ def sync_book(state, state_path, row):
         )
 
     state[key] = new_state
-    save_state(state_path, state)
+    save_json(state_path, state)
     return "updated" if previous else "added"
 
 

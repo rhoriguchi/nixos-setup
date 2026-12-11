@@ -179,7 +179,7 @@ let
       {
         libraries = [
           pkgs.python3Packages.psycopg2
-          pkgs.python3Packages.requests
+          pkgs.python3Packages.hindsight-sync
         ];
 
         flakeIgnore = [
@@ -189,8 +189,11 @@ let
       }
       (
         lib.readFile (
-          pkgs.replaceVars ./hindsight-sync.py {
+          pkgs.replaceVars ./hindsight-sync/hindsight-sync.py {
             databaseUrl = config.services.bookorbit.environment.DATABASE_URL;
+            charactersQuery = lib.toJSON (lib.readFile ./hindsight-sync/characters-query.md);
+            summaryQuery = lib.toJSON (lib.readFile ./hindsight-sync/summary-query.md);
+            seriesNote = lib.toJSON (lib.readFile ./hindsight-sync/series-note.md);
             hindsightApiUrl = "http://127.0.0.1:${config.systemd.services.hindsight.environment.HINDSIGHT_API_PORT}";
             strategy = lib.toJSON {
               retain_extraction_mode = "chunks";

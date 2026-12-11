@@ -6,7 +6,7 @@ import sys
 import time
 from datetime import datetime, timezone
 
-import requests
+from hindsight_sync import Hindsight, load_json, save_json
 
 DATABASE_PATH = "@databasePath@"
 HINDSIGHT_API_URL = "@hindsightApiUrl@"
@@ -18,24 +18,18 @@ USER_NAME_PATTERN = re.compile(r"@userNamePattern@")
 
 PROFILE_PAGE_NAME = "Profile"
 PROFILE_REFRESH_INTERVAL_SECONDS = 60 * 30
+PROFILE_QUERY = @profileQuery@
 
 # Only waits for Hindsight to accept the chat; extraction and consolidation run in its background queue
 REQUEST_TIMEOUT_SECONDS = 60
 
 
 def load_state():
-    try:
-        with open(STATE_PATH) as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return {}
+    return load_json(STATE_PATH)
 
 
 def save_state(state):
-    temporary_path = f"{STATE_PATH}.tmp"
-    with open(temporary_path, "w") as f:
-        json.dump(state, f)
-    os.replace(temporary_path, STATE_PATH)
+    save_json(STATE_PATH, state)
 
 
 def message_text(message):
@@ -92,16 +86,10 @@ def transcript(chat, user_name):
     )
 
 
-def bank_request(session, method, user_name, path, allow_missing=False, **kwargs):
-    response = session.request(
-        method,
-        f"{HINDSIGHT_API_URL}/v1/default/banks/{BANK_PREFIX}{user_name}{path}",
-        timeout=REQUEST_TIMEOUT_SECONDS,
-        **kwargs,
+def bank_client(user_name):
+    return Hindsight(
+        HINDSIGHT_API_URL, f"{BANK_PREFIX}{user_name}", REQUEST_TIMEOUT_SECONDS
     )
-    if not (allow_missing and response.status_code == 404):
-        response.raise_for_status()
-    return response
 
 
 def bank_user_name(raw_name):
@@ -113,20 +101,13 @@ def bank_user_name(raw_name):
     return user_name
 
 
-def retain_item(session, user_name, item):
+def retain_item(user_name, item):
     # The document id is stable, so a retry after a lost response replaces the previous revision
-    bank_request(
-        session,
-        "POST",
-        user_name,
-        "/memories",
-        json={"items": [{**item, "tags": ["open-webui"]}], "async": True},
-    )
+    bank_client(user_name).retain([{**item, "tags": ["open-webui"]}])
 
 
-def retain(session, chat_id, title, user_name, updated_at, content):
+def retain(chat_id, title, user_name, updated_at, content):
     retain_item(
-        session,
         user_name,
         {
             "content": content,
@@ -142,69 +123,20 @@ def user_facts(user_name, email):
 
 
 def profile_source_query(user_name):
-    return (
-        f"Write a profile of {user_name}: who they are, their background, interests, "
-        "preferences, projects, skills, relationships and anything else that is known "
-        "about them from their profile and their conversations."
-    )
+    return PROFILE_QUERY.format(user_name=user_name)
 
 
-def ensure_profile_page(session, user_name):
+def ensure_profile_page(user_name):
     """Creates or updates the page that keeps a profile of the user in the bank of that user, which holds nothing of other users"""
-    source_query = profile_source_query(user_name)
-
-    response = bank_request(
-        session,
-        "GET",
-        user_name,
-        "/pages/tree",
-        allow_missing=True,
-        params={"detail": "basic"},
+    _, action = bank_client(user_name).sync_page(
+        PROFILE_PAGE_NAME,
+        profile_source_query(user_name),
+        PROFILE_REFRESH_INTERVAL_SECONDS,
     )
-    # A missing bank has no pages yet
-    roots = [] if response.status_code == 404 else response.json()["roots"]
-
-    page = next(
-        (
-            node
-            for node in roots
-            if node["kind"] == "page" and node["name"] == PROFILE_PAGE_NAME
-        ),
-        None,
-    )
-
-    if page is None:
-        bank_request(
-            session,
-            "POST",
-            user_name,
-            "/pages",
-            json={
-                "name": PROFILE_PAGE_NAME,
-                "source_query": source_query,
-                "trigger": {
-                    "refresh_after_consolidation": True,
-                    "min_refresh_interval_seconds": PROFILE_REFRESH_INTERVAL_SECONDS,
-                },
-            },
-        )
-        return "created"
-
-    if page.get("description") == source_query:
-        return None
-
-    # Changing the source query makes Hindsight rebuild the page
-    bank_request(
-        session,
-        "PATCH",
-        user_name,
-        f"/pages/nodes/{page['id']}",
-        json={"source_query": source_query},
-    )
-    return "updated"
+    return action
 
 
-def sync_users(database, session, state):
+def sync_users(database, state):
     users = database.execute("""
         SELECT id, name, email
         FROM user
@@ -223,7 +155,6 @@ def sync_users(database, session, state):
             content = user_facts(user_name, email)
             if state.get(key) != content:
                 retain_item(
-                    session,
                     user_name,
                     {
                         "content": content,
@@ -237,7 +168,7 @@ def sync_users(database, session, state):
                 state[key] = content
                 save_state(state)
 
-            action = ensure_profile_page(session, user_name)
+            action = ensure_profile_page(user_name)
             if action:
                 print(
                     f"{action} profile page of user {user_id} '{user_name}'", flush=True
@@ -249,7 +180,7 @@ def sync_users(database, session, state):
     return len(users), failures
 
 
-def sync_chats(database, session, state):
+def sync_chats(database, state):
     chats = database.execute(
         """
         SELECT chat.id, chat.title, chat.updated_at, chat.chat, chat.meta, user.name
@@ -272,7 +203,7 @@ def sync_chats(database, session, state):
             content = None if internal else transcript(json.loads(raw_chat), user_name)
 
             if content:
-                retain(session, chat_id, title, user_name, updated_at, content)
+                retain(chat_id, title, user_name, updated_at, content)
                 print(f"retained chat {chat_id} '{title}' for {user_name}", flush=True)
             else:
                 print(
@@ -290,11 +221,10 @@ def sync_chats(database, session, state):
 
 def main():
     state = load_state()
-    session = requests.session()
 
     database = sqlite3.connect(f"file:{DATABASE_PATH}?mode=ro", uri=True)
-    user_count, user_failures = sync_users(database, session, state)
-    chat_count, chat_failures = sync_chats(database, session, state)
+    user_count, user_failures = sync_users(database, state)
+    chat_count, chat_failures = sync_chats(database, state)
     failures = user_failures + chat_failures
 
     print(
