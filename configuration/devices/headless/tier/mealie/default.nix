@@ -25,7 +25,7 @@ let
       }
       (
         lib.readFile (
-          pkgs.replaceVars ./script.py {
+          pkgs.replaceVars ./setup.py {
             baseUrl = "http://127.0.0.1:${toString config.services.mealie.port}";
 
             defaultUsername = "admin";

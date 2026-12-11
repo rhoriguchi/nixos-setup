@@ -166,7 +166,7 @@ let
       }
       (
         lib.readFile (
-          pkgs.replaceVars ./script.py {
+          pkgs.replaceVars ./hindsight-sync.py {
             databasePath = "${config.services.open-webui.stateDir}/data/webui.db";
             inherit hindsightApiUrl;
             quietSeconds = toString (60 * 5);
