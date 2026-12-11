@@ -34,6 +34,30 @@ BLOCK_TAGS = frozenset(
 IGNORED_TAGS = frozenset("script style head svg".split())
 HEADING_TAGS = frozenset("h1 h2 h3".split())
 
+PAGES = {
+    "Chapter Summaries": json.loads(r'''@chapterSummariesQuery@'''),
+    "Characters": json.loads(r'''@charactersQuery@'''),
+    "Factions": json.loads(r'''@factionsQuery@'''),
+    "Glossary": json.loads(r'''@glossaryQuery@'''),
+    "Locations": json.loads(r'''@locationsQuery@'''),
+    "Open Questions": json.loads(r'''@openQuestionsQuery@'''),
+    "Quotes": json.loads(r'''@quotesQuery@'''),
+    "Relationships": json.loads(r'''@relationshipsQuery@'''),
+    "Rules and Systems": json.loads(r'''@rulesQuery@'''),
+    "Summary": json.loads(r'''@summaryQuery@'''),
+    "Takeaways": json.loads(r'''@takeawaysQuery@'''),
+    "Themes": json.loads(r'''@themesQuery@'''),
+    "Timeline": json.loads(r'''@timelineQuery@'''),
+}
+SERIES_PAGES = {
+    name: query + "\n\n" + json.loads(r'''@seriesNote@''')
+    for name, query in PAGES.items()
+}
+PLACEMENT_KEYS = ("folder_id", "folder_name", "series_id", "series_folder_id")
+
+# Books of a series share its pages, so each page is looked up once per run
+SERIES_PAGE_IDS = {}
+
 BOOKS_QUERY = """
               SELECT
                   b.id,
@@ -107,17 +131,6 @@ BOOKS_QUERY = """
               ORDER BY
                   b.id
               """
-
-# Books of a series share its pages, so each page is looked up once per run
-SERIES_PAGE_IDS = {}
-
-CHARACTERS_QUERY = json.loads(r'''@charactersQuery@''')
-SUMMARY_QUERY = json.loads(r'''@summaryQuery@''')
-SERIES_NOTE = json.loads(r'''@seriesNote@''')
-
-PAGES = {"Characters": CHARACTERS_QUERY, "Summary": SUMMARY_QUERY}
-SERIES_PAGES = {name: f"{query}\n\n{SERIES_NOTE}" for name, query in PAGES.items()}
-PLACEMENT_KEYS = ("folder_id", "folder_name", "series_id", "series_folder_id")
 
 
 def load_state(path):

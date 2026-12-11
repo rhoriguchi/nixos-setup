@@ -21,10 +21,6 @@ Give each major character (protagonists, antagonists, and the most significant s
 
 Cover the less central but still meaningful characters more briefly, each with a heading and a short account of who they are and what they contribute. Skip incidental or minor figures.
 
-## Relationships and Dynamics
-
-Explain the most important relationships between characters (alliances, rivalries, family ties, romances, mentorships, conflicts) and how those relationships begin, evolve, and end. Show how they drive the plot and reinforce or challenge the book's themes.
-
 ## Character Arcs and Turning Points
 
 Identify the moments that most change a character or their relationships: key decisions, revelations, losses, and confrontations. Explain why each matters.
