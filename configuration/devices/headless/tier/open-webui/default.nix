@@ -5,13 +5,50 @@
   ...
 }:
 let
-  port = 8780;
-
-  hindsightApiUrl = "http://127.0.0.1:${config.systemd.services.hindsight.environment.HINDSIGHT_API_PORT}";
+  webuiPort = 8780;
   hindsightProxyPort = 8781;
   nixosMcpPort = 8782;
+
+  hindsightApiUrl = "http://127.0.0.1:${config.systemd.services.hindsight.environment.HINDSIGHT_API_PORT}";
+
   hindsightBankPrefix = "open-webui-";
+  hindsightBooksBank = "books";
+
   hindsightUserNamePattern = "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$";
+
+  # The books bank is shared and written by the sync only, so the MCP is limited to read tools
+  hindsightBooksReadTools =
+    let
+      readOnlyPrefixes = [
+        "list_"
+        "get_"
+        "search_"
+      ];
+
+      readOnlyTools = [
+        "recall"
+        "reflect"
+      ];
+
+      source = lib.readFile "${pkgs.llm-agents.hindsight.src}/hindsight-api-slim/hindsight_api/api/mcp.py";
+
+      tools = lib.pipe source [
+        (lib.splitString "_SINGLE_BANK_TOOLS: frozenset[str] = frozenset(")
+        (parts: lib.elemAt parts 1)
+        (lib.splitString "\n    )")
+        lib.head
+        (lib.splitString "\n")
+        (map (line: lib.match "[[:space:]]*\"([a-z_]+)\",.*" line))
+        (lib.filter (match: match != null))
+        lib.concatLists
+      ];
+    in
+    assert lib.assertMsg (lib.all (tool: lib.elem tool tools)
+      readOnlyTools
+    ) "Failed to extract the Hindsight MCP tools, review ${pkgs.llm-agents.hindsight.src}";
+    lib.filter (
+      tool: lib.elem tool readOnlyTools || lib.any (prefix: lib.hasPrefix prefix tool) readOnlyPrefixes
+    ) tools;
 
   publicAccessGrants = [
     {
@@ -22,7 +59,7 @@ let
   ];
 
   mcps = {
-    hindsight = {
+    memories = {
       type = "mcp";
       url = "http://127.0.0.1:${toString hindsightProxyPort}/mcp/";
       path = "";
@@ -38,9 +75,31 @@ let
       };
 
       info = {
-        id = "hindsight";
-        name = "Hindsight memory";
+        id = "memories";
+        name = "Memories";
         description = "Your personal long-term memory (retain/recall/reflect)";
+      };
+    };
+
+    books = {
+      type = "mcp";
+      url = "${hindsightApiUrl}/mcp/${hindsightBooksBank}/";
+      path = "";
+
+      auth_type = "none";
+      key = "";
+
+      config = {
+        enable = false;
+        function_name_filter_list = lib.concatStringsSep "," hindsightBooksReadTools;
+
+        access_grants = publicAccessGrants;
+      };
+
+      info = {
+        id = "books";
+        name = "Books";
+        description = "Ask questions about the books currently being read";
       };
     };
 
@@ -148,7 +207,7 @@ in
 
       environmentFile = config.sops.templates."services.open-webui.environmentFile".path;
 
-      inherit port;
+      port = webuiPort;
 
       environment = {
         ENABLE_OLLAMA_API = "True";
@@ -161,6 +220,7 @@ in
 
           toolIds = lib.pipe mcps [
             lib.attrValues
+            (lib.filter (mcp: mcp.config.enable))
             (map (mcp: "server:mcp:${mcp.info.id}"))
           ];
         };
@@ -228,7 +288,7 @@ in
         forceSSL = true;
 
         locations."/" = {
-          proxyPass = "http://127.0.0.1:${toString port}";
+          proxyPass = "http://127.0.0.1:${toString webuiPort}";
 
           proxyWebsockets = true;
 

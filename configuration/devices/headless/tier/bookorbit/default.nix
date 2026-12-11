@@ -76,7 +76,7 @@ let
     }
   ];
 
-  pythonScript =
+  setupPythonScript =
     pkgs.writers.writePython3 "bookorbit-setup"
       {
         libraries = [ pkgs.python3Packages.requests ];
@@ -84,7 +84,7 @@ let
       }
       (
         lib.readFile (
-          pkgs.replaceVars ./script.py {
+          pkgs.replaceVars ./setup.py {
             baseUrl = "http://127.0.0.1:${toString config.services.bookorbit.environment.PORT}";
 
             adminUsername = "admin";
@@ -173,6 +173,32 @@ let
           }
         )
       );
+
+  hindsightSyncPythonScript =
+    pkgs.writers.writePython3 "bookorbit-hindsight-sync"
+      {
+        libraries = [
+          pkgs.python3Packages.psycopg2
+          pkgs.python3Packages.requests
+        ];
+
+        flakeIgnore = [
+          "E501"
+          "W503"
+        ];
+      }
+      (
+        lib.readFile (
+          pkgs.replaceVars ./hindsight-sync.py {
+            databaseUrl = config.services.bookorbit.environment.DATABASE_URL;
+            hindsightApiUrl = "http://127.0.0.1:${config.systemd.services.hindsight.environment.HINDSIGHT_API_PORT}";
+            strategy = lib.toJSON {
+              retain_extraction_mode = "chunks";
+              retain_chunk_size = 1500;
+            };
+          }
+        )
+      );
 in
 {
   assertions = [
@@ -246,7 +272,7 @@ in
         after = requiredUnits;
         wantedBy = [ "multi-user.target" ];
 
-        script = "${pythonScript}";
+        script = "${setupPythonScript}";
 
         serviceConfig = {
           DynamicUser = true;
@@ -260,6 +286,37 @@ in
           ];
         };
       };
+
+    services.bookorbit-hindsight-sync = {
+      wants = [ config.systemd.services.hindsight.name ];
+      after = [
+        config.systemd.services.bookorbit.name
+        config.systemd.services.hindsight.name
+        config.systemd.services.postgresql.name
+      ];
+
+      script = "${hindsightSyncPythonScript}";
+
+      startAt = "*:0/15";
+
+      serviceConfig = {
+        Type = "oneshot";
+        User = config.services.bookorbit.user;
+        Group = config.services.bookorbit.group;
+
+        StateDirectory = "bookorbit-hindsight-sync";
+
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        RestrictAddressFamilies = [
+          "AF_UNIX"
+          "AF_INET"
+          "AF_INET6"
+        ];
+      };
+    };
   };
 
   sops = {
