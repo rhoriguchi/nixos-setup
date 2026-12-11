@@ -67,13 +67,21 @@ BOOKS_QUERY = """
 def load_state(path):
     try:
         with open(path) as f:
-            return {
+            state = {
                 key: value
                 for key, value in json.load(f).items()
                 if isinstance(value, dict)
             }
     except FileNotFoundError:
         return {}
+
+    for value in state.values():
+        if "characters" in value:
+            old = value.pop("characters")
+            value["folder_id"] = old["folder_id"] if old else None
+            value["pages"] = {"Characters": old["page_id"]} if old else {}
+
+    return state
 
 
 def save_state(path, state):
@@ -379,28 +387,137 @@ def delete_documents(book_id, numbers):
         )
 
 
-def delete_characters_page(characters):
-    """Deletes the folder of a book, which removes its page and the page's mental model"""
-    if characters:
+def delete_pages(book_state):
+    """Deletes the folder of a book, which removes its pages and their mental models"""
+    folder_id = book_state.get("folder_id")
+    if folder_id:
         # A folder that was never created is already gone
-        request("DELETE", f"/pages/nodes/{characters['folder_id']}", allow_missing=True)
+        request("DELETE", f"/pages/nodes/{folder_id}", allow_missing=True)
 
 
-def characters_query(title):
-    return (
-        f"Write a character guide to the book '{title}'. "
-        "Cover every major character: protagonists, antagonists and significant supporting characters; skip minor ones. "
-        "Order them by importance to the story and give each one a heading with their name. "
-        "For each character describe: who they are (background, personality, motivations); "
-        "their role in the plot; their relationships to other characters and how those relationships change; "
-        "their key decisions and actions; how and why they change over the course of the book; "
-        "and what they represent in the book's themes. "
-        "End with a short overview of the most important relationships between the characters and how they shape the story. "
-        "Spoilers are expected: include revelations and the ending. "
-        "Use only what the retained text of this book states; do not mix in film adaptations, sequels or other books, "
-        "never invent details, and mark anything uncertain or interpretive as such. "
-        "Be specific, tie claims to events in the book, and do not repeat information between sections."
-    )
+CHARACTERS_QUERY = """Write a comprehensive character guide to '{title}'.
+
+Create a structured, detailed reference to the people and other significant figures in the book. The result should serve as an authoritative guide to who they are, what they do, and why they matter, not merely a list of names.
+
+Organize the guide into the following sections:
+
+## Overview
+
+Briefly describe the cast as a whole: who the central figures are, how the characters are grouped (families, factions, allies, opponents), and what role the cast plays in the book's story or argument.
+
+## Major Characters
+
+Give each major character (protagonists, antagonists, and the most significant supporting characters) their own heading with their name, ordered by importance to the book. For each one cover:
+
+- Who they are: background, personality, motivations, and desires.
+- Their role in the plot and the key decisions and actions that shape events.
+- How and why they change over the course of the book.
+- What they represent in the book's themes.
+
+## Supporting Characters
+
+Cover the less central but still meaningful characters more briefly, each with a heading and a short account of who they are and what they contribute. Skip incidental or minor figures.
+
+## Relationships and Dynamics
+
+Explain the most important relationships between characters (alliances, rivalries, family ties, romances, mentorships, conflicts) and how those relationships begin, evolve, and end. Show how they drive the plot and reinforce or challenge the book's themes.
+
+## Character Arcs and Turning Points
+
+Identify the moments that most change a character or their relationships: key decisions, revelations, losses, and confrontations. Explain why each matters.
+
+## Fates and Significance
+
+Explain what happens to each major character by the end of the book, and what their outcome reveals about the book's meaning. Include ambiguities and alternative interpretations where appropriate.
+
+## Guidelines
+
+- Spoilers are expected. Cover the entire book, including major revelations and the ending.
+- Be comprehensive but selective: prioritize characters and details essential to understanding the book.
+- Ground explanations and interpretations in specific events, passages, or details from the book.
+- Explain why things matter, not just what happens.
+- Distinguish factual information explicitly stated in the book from interpretation and inference.
+- Use only the retained text of this book. Do not introduce information from adaptations, sequels, other books, reviews, or external sources.
+- Never invent details. Mark uncertain information and interpretations as such.
+- Avoid repetition between sections. Each section should contribute something distinct.
+- Use clear headings and well-organized prose.
+- Adapt the structure appropriately for fiction, nonfiction, memoir, biography, and other book types; for books with few or no characters, focus on the real people, figures, or voices the book discusses.
+"""
+
+SUMMARY_QUERY = """Write a comprehensive book guide to '{title}'.
+
+Create a structured, detailed overview that captures the book's complete narrative, central ideas, themes, and significance. The result should serve as an authoritative reference to the book, not merely a short synopsis.
+
+Organize the guide into the following sections:
+
+## Overview
+
+Explain what the book is about, its premise, setting, central conflict, and overarching subject. Identify its genre and the kind of story or argument it presents. Give enough context for someone unfamiliar with the book to understand what follows.
+
+## Plot Summary
+
+Provide a detailed, chronological account of the entire book, from beginning to end.
+
+- Cover all major events, turning points, conflicts, revelations, and developments.
+- Explain how events connect and how earlier events influence later ones.
+- Include important subplots and explain how they relate to the main narrative.
+- Capture the buildup, climax, resolution, and ending.
+- For nonfiction, replace the narrative chronology with a structured account of the major arguments, discoveries, and conclusions.
+
+## Key Themes
+
+Identify and explain the book's most important themes and recurring ideas.
+
+- Explain what each theme means in the context of the book.
+- Show how it develops throughout the book.
+- Connect themes to specific events, characters, relationships, conflicts, or arguments.
+- Explain how different themes relate to and reinforce or contradict one another.
+- Distinguish central themes from minor or incidental observations.
+
+## Major Ideas and Messages
+
+Explain the central ideas, questions, messages, and insights the author explores. Describe what the book ultimately communicates, argues, or invites the reader to consider. Distinguish between explicit messages and reasonable interpretations.
+
+## Structure and Narrative
+
+Explain how the book is organized and how its structure contributes to its effect. Cover relevant aspects such as narrative perspective, chronology, framing devices, chapter organization, multiple storylines, changes in perspective, and significant structural techniques.
+
+## Setting and World
+
+Describe the important locations, historical periods, social environments, and broader context in which the book takes place. Explain how the setting influences the events, conflicts, atmosphere, and themes.
+
+## Important Events and Turning Points
+
+Identify the most consequential events in the book and explain why they matter. Focus on events that change the direction of the story, reveal important information, transform relationships, or advance the central ideas.
+
+## Ending and Its Significance
+
+Explain the ending in detail, including how the central conflicts are resolved or left unresolved. Discuss what the ending reveals about the book's characters, themes, and overall meaning. Include ambiguities and alternative interpretations where appropriate.
+
+## Overall Interpretation
+
+Bring together the book's narrative, themes, ideas, and ending. Explain what makes the book distinctive, what it ultimately explores, and how its different elements work together.
+
+## Guidelines
+
+- Spoilers are expected. Cover the entire book, including major revelations and the ending.
+- Be comprehensive but selective: prioritize information essential to understanding the book.
+- Ground explanations and interpretations in specific events, passages, arguments, or details from the book.
+- Explain why things matter, not just what happens.
+- Distinguish factual information explicitly stated in the book from interpretation and inference.
+- Use only the retained text of this book. Do not introduce information from adaptations, sequels, other books, reviews, or external sources.
+- Never invent details. Mark uncertain information and interpretations as such.
+- Preserve the author's intended meaning and avoid oversimplifying complex or ambiguous ideas.
+- Avoid repetition between sections. Each section should contribute something distinct.
+- Use clear headings and well-organized prose.
+- Adapt the structure appropriately for fiction, nonfiction, memoir, biography, philosophy, and other book types. Do not force narrative-specific sections onto books where they do not apply.
+"""
+
+PAGES = {"Characters": CHARACTERS_QUERY, "Summary": SUMMARY_QUERY}
+
+
+def page_query(name, title):
+    return PAGES[name].format(title=title)
 
 
 def find_node(nodes, node_id):
@@ -413,63 +530,77 @@ def find_node(nodes, node_id):
     return None
 
 
-def sync_characters_query(title, characters):
+def sync_page_query(title, name, page_id):
     """Points the page at the current query and regenerates it when the stored query differs"""
-    query_text = characters_query(title)
+    query_text = page_query(name, title)
 
-    page = request("GET", f"/pages/{characters['page_id']}").json()
+    page = request("GET", f"/pages/{page_id}").json()
     if page.get("description") == query_text:
         return False
 
     request(
         "PATCH",
-        f"/pages/nodes/{characters['page_id']}",
+        f"/pages/nodes/{page_id}",
         json={"source_query": query_text},
     )
 
     tree = request("GET", "/pages/tree").json()
-    node = find_node(tree["roots"], characters["page_id"])
+    node = find_node(tree["roots"], page_id)
     request(
         "POST",
         f"/mental-models/{node['mental_model_id']}/refresh",
         json={"mode": "full"},
     )
-    print(f"updated characters page of '{title}'", flush=True)
+    print(f"updated {name} page of '{title}'", flush=True)
     return True
 
 
-def ensure_characters_page(book_id, title, characters):
-    """Creates the page that keeps a profile of every major character, in a folder named after the book; returns it and whether it changed"""
-    if characters:
-        return characters, sync_characters_query(title, characters)
+def create_page(book_id, title, name, folder_id):
+    response = request(
+        "POST",
+        "/pages",
+        json={
+            "name": name,
+            "parent_id": folder_id,
+            "source_query": page_query(name, title),
+            # Scoped to this book only, so pages of different books never mix
+            "tags": [book_tag(book_id)],
+            "trigger": {
+                "refresh_after_consolidation": True,
+                "min_refresh_interval_seconds": PAGE_REFRESH_INTERVAL_SECONDS,
+            },
+        },
+    )
+    return response.json()["page_id"]
 
-    # Folder names are unique, so two books with the same title must not collide
-    folder_id = request(
-        "POST", "/pages/folders", json={"name": f"{title} (#{book_id})"}
-    ).json()["id"]
+
+def ensure_pages(book_id, title, previous):
+    """Creates the missing pages of a book in a folder named after it and syncs the queries of the existing ones; returns the folder id, the page ids by name and whether anything changed"""
+    folder_id = previous.get("folder_id")
+    pages = dict(previous.get("pages") or {})
+    new_folder = folder_id is None
+    changed = new_folder
+
+    if new_folder:
+        # Folder names are unique, so two books with the same title must not collide
+        folder_id = request(
+            "POST", "/pages/folders", json={"name": f"{title} (#{book_id})"}
+        ).json()["id"]
 
     try:
-        response = request(
-            "POST",
-            "/pages",
-            json={
-                "name": "Characters",
-                "parent_id": folder_id,
-                "source_query": characters_query(title),
-                # Scoped to this book only, so pages of different books never mix
-                "tags": [book_tag(book_id)],
-                "trigger": {
-                    "refresh_after_consolidation": True,
-                    "min_refresh_interval_seconds": PAGE_REFRESH_INTERVAL_SECONDS,
-                },
-            },
-        )
+        for name in PAGES:
+            if name in pages:
+                changed |= sync_page_query(title, name, pages[name])
+            else:
+                pages[name] = create_page(book_id, title, name, folder_id)
+                changed = True
     except Exception:
         # An empty folder would be duplicated by the retry
-        delete_characters_page({"folder_id": folder_id})
+        if new_folder:
+            delete_pages({"folder_id": folder_id})
         raise
 
-    return {"folder_id": folder_id, "page_id": response.json()["page_id"]}, True
+    return folder_id, pages, changed
 
 
 def retain(book_id, title, authors, tags, sections):
@@ -522,7 +653,7 @@ def remove_deleted_books(state, state_path, books):
             continue
         try:
             delete_documents(key, range(1, state[key]["sections"] + 1))
-            delete_characters_page(state[key].get("characters"))
+            delete_pages(state[key])
             del state[key]
             save_state(state_path, state)
             removed += 1
@@ -535,23 +666,27 @@ def remove_deleted_books(state, state_path, books):
 
 
 def refresh_book(previous, book_id, title, tags):
-    """Same file: the text is not re-processed, only changed tags and a missing characters page are fixed; returns the new state or None when nothing changed"""
+    """Same file: the text is not re-processed, only changed tags and a missing page are fixed; returns the new state or None when nothing changed"""
     changed = previous.get("tags") != tags
     if changed:
         update_tags(book_id, previous["sections"], tags)
         print(f"updated tags of book {book_id}: {tags}", flush=True)
 
-    characters = previous.get("characters")
+    folder_id = previous.get("folder_id")
+    pages = previous.get("pages") or {}
     if previous["sections"]:
-        characters, page_changed = ensure_characters_page(book_id, title, characters)
+        folder_id, pages, page_changed = ensure_pages(book_id, title, previous)
         changed = changed or page_changed
 
-    return {**previous, "tags": tags, "characters": characters} if changed else None
+    if not changed:
+        return None
+    return {**previous, "tags": tags, "folder_id": folder_id, "pages": pages}
 
 
 def index_book(previous, book_id, title, authors, tags, path, fingerprint):
     sections = epub_sections(path)
-    characters = previous.get("characters")
+    folder_id = previous.get("folder_id")
+    pages = previous.get("pages") or {}
 
     if sum(len(text) for _, text in sections) < MIN_BOOK_CHARS:
         sections = []
@@ -562,7 +697,7 @@ def index_book(previous, book_id, title, authors, tags, path, fingerprint):
     else:
         ensure_strategy()
         retain(book_id, title, authors, tags, sections)
-        characters, _ = ensure_characters_page(book_id, title, characters)
+        folder_id, pages, _ = ensure_pages(book_id, title, previous)
         print(
             f"retained book {book_id} '{title}' with tags {tags}: {len(sections)} sections",
             flush=True,
@@ -571,14 +706,15 @@ def index_book(previous, book_id, title, authors, tags, path, fingerprint):
     # Sections beyond the new count are left over from a longer earlier revision
     delete_documents(book_id, range(len(sections) + 1, previous.get("sections", 0) + 1))
     if not sections:
-        delete_characters_page(characters)
-        characters = None
+        delete_pages(previous)
+        folder_id, pages = None, {}
 
     return {
         "fingerprint": fingerprint,
         "tags": tags,
         "sections": len(sections),
-        "characters": characters,
+        "folder_id": folder_id,
+        "pages": pages,
     }
 
 
