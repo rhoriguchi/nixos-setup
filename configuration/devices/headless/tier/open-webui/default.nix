@@ -5,6 +5,9 @@
   ...
 }:
 let
+  chatModel = "gemma4:12b";
+  taskModel = "gemma3:1b";
+
   webuiPort = 8780;
   hindsightProxyPort = 8781;
   nixosMcpPort = 8782;
@@ -151,9 +154,6 @@ let
       };
     };
   };
-
-  chatModel = "gemma4:12b";
-  taskModel = "gemma3:1b";
 
   hindsightSyncScript =
     pkgs.writers.writePython3 "open-webui-hindsight-sync"
