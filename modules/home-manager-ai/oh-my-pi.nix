@@ -67,13 +67,17 @@ let
   };
 
   mcpServers = lib.optionalAttrs config.programs.mcp.enable (
-    lib.mapAttrs (
-      _: server:
-      lib.hm.mcp.transformMcpServer {
-        inherit server;
-        extraTransforms = [ lib.hm.mcp.addType ];
-      }
-    ) config.programs.mcp.servers
+    lib.pipe config.programs.mcp.servers [
+      (lib.filterAttrs (name: _: name != "memories"))
+
+      (lib.mapAttrs (
+        _: server:
+        lib.hm.mcp.transformMcpServer {
+          inherit server;
+          extraTransforms = [ lib.hm.mcp.addType ];
+        }
+      ))
+    ]
   );
 
   themeName = "home-manager";
@@ -368,7 +372,10 @@ in
         compaction.handoffSaveToDisk = true;
 
         memory.backend = "hindsight";
-        hindsight.apiUrl = "http://xxlpitu-tier.tailnet:8888";
+        hindsight = {
+          apiUrl = "http://xxlpitu-tier.tailnet:8888";
+          bankId = "ai-harness";
+        };
 
         dev.autoqa = false;
 
