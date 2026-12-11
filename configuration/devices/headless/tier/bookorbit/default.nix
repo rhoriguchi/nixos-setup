@@ -191,14 +191,26 @@ let
         lib.readFile (
           pkgs.replaceVars ./hindsight-sync/hindsight-sync.py {
             databaseUrl = config.services.bookorbit.environment.DATABASE_URL;
-            charactersQuery = lib.toJSON (lib.readFile ./hindsight-sync/characters-query.md);
-            summaryQuery = lib.toJSON (lib.readFile ./hindsight-sync/summary-query.md);
-            seriesNote = lib.toJSON (lib.readFile ./hindsight-sync/series-note.md);
             hindsightApiUrl = "http://127.0.0.1:${config.systemd.services.hindsight.environment.HINDSIGHT_API_PORT}";
             strategy = lib.toJSON {
               retain_extraction_mode = "chunks";
               retain_chunk_size = 1500;
             };
+
+            chapterSummariesQuery = lib.toJSON (lib.readFile ./hindsight-sync/chapter-summaries-query.md);
+            charactersQuery = lib.toJSON (lib.readFile ./hindsight-sync/characters-query.md);
+            factionsQuery = lib.toJSON (lib.readFile ./hindsight-sync/factions-query.md);
+            glossaryQuery = lib.toJSON (lib.readFile ./hindsight-sync/glossary-query.md);
+            locationsQuery = lib.toJSON (lib.readFile ./hindsight-sync/locations-query.md);
+            openQuestionsQuery = lib.toJSON (lib.readFile ./hindsight-sync/open-questions-query.md);
+            quotesQuery = lib.toJSON (lib.readFile ./hindsight-sync/quotes-query.md);
+            relationshipsQuery = lib.toJSON (lib.readFile ./hindsight-sync/relationships-query.md);
+            rulesQuery = lib.toJSON (lib.readFile ./hindsight-sync/rules-query.md);
+            summaryQuery = lib.toJSON (lib.readFile ./hindsight-sync/summary-query.md);
+            takeawaysQuery = lib.toJSON (lib.readFile ./hindsight-sync/takeaways-query.md);
+            themesQuery = lib.toJSON (lib.readFile ./hindsight-sync/themes-query.md);
+            timelineQuery = lib.toJSON (lib.readFile ./hindsight-sync/timeline-query.md);
+            seriesNote = lib.toJSON (lib.readFile ./hindsight-sync/series-note.md);
           }
         )
       );

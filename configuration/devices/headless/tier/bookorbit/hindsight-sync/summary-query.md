@@ -18,16 +18,6 @@ Provide a detailed, chronological account of the entire book, from beginning to 
 - Capture the buildup, climax, resolution, and ending.
 - For nonfiction, replace the narrative chronology with a structured account of the major arguments, discoveries, and conclusions.
 
-## Key Themes
-
-Identify and explain the book's most important themes and recurring ideas.
-
-- Explain what each theme means in the context of the book.
-- Show how it develops throughout the book.
-- Connect themes to specific events, characters, relationships, conflicts, or arguments.
-- Explain how different themes relate to and reinforce or contradict one another.
-- Distinguish central themes from minor or incidental observations.
-
 ## Major Ideas and Messages
 
 Explain the central ideas, questions, messages, and insights the author explores. Describe what the book ultimately communicates, argues, or invites the reader to consider. Distinguish between explicit messages and reasonable interpretations.
