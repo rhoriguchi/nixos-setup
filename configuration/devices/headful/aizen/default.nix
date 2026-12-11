@@ -82,7 +82,10 @@
 
       syncDir = "${config.users.users.rhoriguchi.home}/Sync";
 
-      trashcan.enable = true;
+      trashcan = {
+        enable = true;
+        maxSizeGB = 100;
+      };
     };
   };
 

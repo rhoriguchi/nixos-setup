@@ -57,6 +57,11 @@ in
             type = lib.types.bool;
             default = false;
           };
+          maxSizeGB = lib.mkOption {
+            type = lib.types.ints.unsigned;
+            default = 0;
+            description = "Maximum total trashcan size per folder in GB (10^9 bytes), 0 means unlimited";
+          };
         };
       };
       default = { };
@@ -226,7 +231,10 @@ in
           versioning = lib.mkIf cfg.trashcan.enable {
             type = "trashcan";
             cleanupIntervalS = 60 * 60;
-            params.cleanoutDays = "30";
+            params = {
+              cleanoutDays = "30";
+              maxSize = toString (cfg.trashcan.maxSizeGB * 1000 * 1000 * 1000);
+            };
           };
         });
       };
