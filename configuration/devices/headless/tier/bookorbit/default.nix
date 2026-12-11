@@ -203,7 +203,6 @@ let
             glossaryQuery = lib.toJSON (lib.readFile ./hindsight-sync/glossary-query.md);
             locationsQuery = lib.toJSON (lib.readFile ./hindsight-sync/locations-query.md);
             openQuestionsQuery = lib.toJSON (lib.readFile ./hindsight-sync/open-questions-query.md);
-            quotesQuery = lib.toJSON (lib.readFile ./hindsight-sync/quotes-query.md);
             relationshipsQuery = lib.toJSON (lib.readFile ./hindsight-sync/relationships-query.md);
             rulesQuery = lib.toJSON (lib.readFile ./hindsight-sync/rules-query.md);
             summaryQuery = lib.toJSON (lib.readFile ./hindsight-sync/summary-query.md);

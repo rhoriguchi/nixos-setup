@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ElementTree
 import zipfile
 from collections import Counter
 from decimal import Decimal
-from hindsight_sync import Hindsight, load_json, save_json
+from hindsight_sync import Hindsight, find_node, load_json, save_json
 from html.parser import HTMLParser
 from urllib.parse import unquote
 
@@ -41,7 +41,6 @@ PAGES = {
     "Glossary": json.loads(r'''@glossaryQuery@'''),
     "Locations": json.loads(r'''@locationsQuery@'''),
     "Open Questions": json.loads(r'''@openQuestionsQuery@'''),
-    "Quotes": json.loads(r'''@quotesQuery@'''),
     "Relationships": json.loads(r'''@relationshipsQuery@'''),
     "Rules and Systems": json.loads(r'''@rulesQuery@'''),
     "Summary": json.loads(r'''@summaryQuery@'''),
@@ -57,6 +56,7 @@ PLACEMENT_KEYS = ("folder_id", "folder_name", "series_id", "series_folder_id")
 
 # Books of a series share its pages, so each page is looked up once per run
 SERIES_PAGE_IDS = {}
+PRUNED_SERIES_FOLDERS = set()
 
 BOOKS_QUERY = """
               SELECT
@@ -329,10 +329,10 @@ def epub_sections(path):
         for number, itemref in enumerate(spine, start=1):
             item = manifest.get(itemref.get("idref"))
             if (
-                    item is None
-                    or itemref.get("linear") == "no"
-                    or item["media_type"] not in HTML_MEDIA_TYPES
-                    or "nav" in item["properties"]
+                item is None
+                or itemref.get("linear") == "no"
+                or item["media_type"] not in HTML_MEDIA_TYPES
+                or "nav" in item["properties"]
             ):
                 continue
 
@@ -449,9 +449,25 @@ def sync_page(queries, tag, title, name, parent_id, page_id=None):
     return page_id, action
 
 
+def prune_series_pages(series_folder_id):
+    """Deletes the pages of a series folder that are no longer in SERIES_PAGES, once per run"""
+    if series_folder_id in PRUNED_SERIES_FOLDERS:
+        return
+    folder = find_node(HINDSIGHT.page_tree(detail="basic"), series_folder_id)
+    for node in (folder or {}).get("children") or []:
+        if node["kind"] == "page" and node["name"] not in SERIES_PAGES:
+            HINDSIGHT.delete_node(node["id"])
+            print(
+                f"deleted {node['name']} page of series folder {series_folder_id}",
+                flush=True,
+            )
+    PRUNED_SERIES_FOLDERS.add(series_folder_id)
+
+
 def ensure_series_pages(series_id, series_name, series_folder_id):
     """Creates the missing pages of a series in its folder and syncs the queries of the existing ones"""
     title = f"{' '.join(series_name.split())} (book series)"
+    prune_series_pages(series_folder_id)
     for name in SERIES_PAGES:
         key = (series_folder_id, name)
         SERIES_PAGE_IDS[key], _ = sync_page(
@@ -485,7 +501,7 @@ def ensure_pages(book_id, title, series, previous):
 
     # A book that changed series moves in place so its generated pages are kept; recreating is the fallback
     if placement["folder_id"] and (
-            series_changed or previous.get("folder_name") != folder_name
+        series_changed or previous.get("folder_name") != folder_name
     ):
         old_series_folder_id = placement["series_folder_id"]
         try:
@@ -513,9 +529,7 @@ def ensure_pages(book_id, title, series, previous):
             pages = {}
 
     new_folder = placement["folder_id"] is None
-    changed = (
-        new_folder or series_changed or previous.get("folder_name") != folder_name
-    )
+    changed = new_folder or series_changed or previous.get("folder_name") != folder_name
     created_folder = False
 
     if new_folder:
@@ -525,6 +539,11 @@ def ensure_pages(book_id, title, series, previous):
             folder_name, placement["series_folder_id"]
         )
         created_folder = action == "created"
+
+    for name in [name for name in pages if name not in PAGES]:
+        HINDSIGHT.delete_node(pages.pop(name))
+        changed = True
+        print(f"deleted {name} page of '{title}'", flush=True)
 
     if series_id is not None:
         ensure_series_pages(series_id, series_name, placement["series_folder_id"])
@@ -625,7 +644,7 @@ def refresh_book(previous, book_id, title, series, tags):
 
 
 def index_book(
-        previous, book_id, title, authors, series, tags, scopes, path, fingerprint
+    previous, book_id, title, authors, series, tags, scopes, path, fingerprint
 ):
     sections = epub_sections(path)
     placement = {key: previous.get(key) for key in PLACEMENT_KEYS}
