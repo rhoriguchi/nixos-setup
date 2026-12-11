@@ -412,9 +412,18 @@ def ensure_characters_page(session, bank, book_id, title, characters):
                 "name": "Characters",
                 "parent_id": folder_id,
                 "source_query": (
-                    f"Who are the major characters of the book '{title}'? For each one describe who they are, "
-                    "their role in the story, their relationships to the other characters, their key actions "
-                    "and how they change over the course of the book."
+                f"Write a character guide to the book '{title}'. "
+                "Cover every major character: protagonists, antagonists and significant supporting characters; skip minor ones. "
+                "Order them by importance to the story and give each one a heading with their name. "
+                "For each character describe: who they are (background, personality, motivations); "
+                "their role in the plot; their relationships to other characters and how those relationships change; "
+                "their key decisions and actions; how and why they change over the course of the book; "
+                "and what they represent in the book's themes. "
+                "End with a short overview of the most important relationships between the characters and how they shape the story. "
+                "Spoilers are expected: include revelations and the ending. "
+                "Use only what the retained text of this book states; do not mix in film adaptations, sequels or other books, "
+                "never invent details, and mark anything uncertain or interpretive as such. "
+                "Be specific, tie claims to events in the book, and do not repeat information between sections."
                 ),
                 # Scoped to this book only, so pages of different books never mix
                 "tags": [book_tag(book_id)],
