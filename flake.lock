@@ -868,7 +868,8 @@
           "nixpkgs"
         ],
         "ollama-exporter": "ollama-exporter",
-        "superfile": "superfile"
+        "superfile": "superfile",
+        "tautulli": "tautulli"
       },
       "locked": {
         "path": "./overlays",
@@ -1357,6 +1358,23 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "tautulli": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797035796,
+        "narHash": "sha256-uG6HX+eBy9FTNCrOqpGL8UCIiISropjEJqlUZ1Nu/mE=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "cc511788bde31febb5746ffc3987c4525b96e91b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/601112/head",
+        "repo": "nixpkgs",
         "type": "github"
       }
     },
