@@ -1,60 +1,6 @@
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+{ config, lib, ... }:
 let
-  port = 8888;
-
   llmModel = "gemma4:12b";
-  controlPlanePort = 9999;
-
-  controlPlane = pkgs.llm-agents.hindsight-control-plane;
-
-  hardening = {
-    User = "hindsight";
-    Group = "hindsight";
-    Restart = "on-failure";
-    RestartSec = 5;
-
-    CapabilityBoundingSet = "";
-    AmbientCapabilities = "";
-    NoNewPrivileges = true;
-    LockPersonality = true;
-    PrivateTmp = true;
-    PrivateDevices = true;
-    ProtectSystem = "strict";
-    ProtectHome = true;
-    ProtectProc = "invisible";
-    ProtectClock = true;
-    ProtectControlGroups = true;
-    ProtectHostname = true;
-    ProtectKernelLogs = true;
-    ProtectKernelModules = true;
-    ProtectKernelTunables = true;
-    RemoveIPC = true;
-    RestrictAddressFamilies = [
-      "AF_UNIX"
-      "AF_INET"
-      "AF_INET6"
-    ];
-    RestrictNamespaces = true;
-    RestrictRealtime = true;
-    RestrictSUIDSGID = true;
-    SystemCallArchitectures = "native";
-    SystemCallFilter = [
-      "@system-service"
-      "~@privileged"
-    ];
-    UMask = "0077";
-  };
-
-  hindsight = pkgs.llm-agents.hindsight.overridePythonAttrs (old: {
-    # Upstream leaves torch out of the default closure; the default `local`
-    # embeddings/reranker providers need it.
-    dependencies = old.dependencies ++ old.optional-dependencies.local-ml;
-  });
 in
 {
   assertions = [
@@ -64,58 +10,21 @@ in
     }
   ];
 
-  users = {
-    users.hindsight = {
-      isSystemUser = true;
-      group = "hindsight";
-      home = "/var/lib/hindsight";
-    };
-
-    groups.hindsight = { };
+  systemd.services.hindsight = {
+    wants = [ config.systemd.services.ollama.name ];
+    after = [ config.systemd.services.ollama.name ];
   };
 
-  services.postgresql = {
-    enable = true;
-
-    extensions = ps: [ ps.pgvector ];
-
-    ensureDatabases = [ "hindsight" ];
-    ensureUsers = [
-      {
-        name = "hindsight";
-        ensureDBOwnership = true;
-      }
-    ];
-  };
-
-  systemd.services = {
-    # pgvector's control file is not `trusted`, so the unprivileged hindsight
-    # role cannot CREATE EXTENSION. Hindsight skips CREATE when pg_extension
-    # already lists it (hindsight_api/_pg_extensions.py:create_extension).
-    # postgresql-setup runs as the postgres superuser after
-    # ensureDatabases/ensureUsers.
-    postgresql-setup.script = lib.mkAfter ''
-      psql -d hindsight -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS vector' -c 'CREATE EXTENSION IF NOT EXISTS pg_trgm'
-    '';
-
+  services = {
     hindsight = {
-      wantedBy = [ "multi-user.target" ];
-      requires = [ config.systemd.services.postgresql-setup.name ];
-      wants = [ config.systemd.services.ollama.name ];
-      after = [
-        config.systemd.services.postgresql-setup.name
-        config.systemd.services.ollama.name
-      ];
+      enable = true;
+
+      llm = {
+        model = llmModel;
+        baseUrl = "http://127.0.0.1:${toString config.services.prometheus.exporters.ollama.port}/v1";
+      };
 
       environment = {
-        HINDSIGHT_API_HOST = "0.0.0.0";
-        HINDSIGHT_API_PORT = toString port;
-
-        HINDSIGHT_API_DATABASE_URL = "postgresql://hindsight@/hindsight?host=/run/postgresql";
-
-        HINDSIGHT_API_LLM_PROVIDER = "ollama";
-        HINDSIGHT_API_LLM_BASE_URL = "http://127.0.0.1:${toString config.services.prometheus.exporters.ollama.port}/v1";
-        HINDSIGHT_API_LLM_MODEL = llmModel;
         HINDSIGHT_API_LLM_MAX_CONCURRENT = "1";
 
         # gemma4:12b needs 65-110s per reflect call and the unit serializes
@@ -138,50 +47,13 @@ in
         # LLM timeout (~30k tokens, 5 min), blocking the single ollama slot and
         # starving retain.
         HINDSIGHT_API_REFLECT_MAX_COMPLETION_TOKENS = toString (1024 * 8);
-
-        # Embeddings/reranker providers default to `local`.
-        HF_HOME = "/var/cache/hindsight/huggingface";
-        HOME = "/var/lib/hindsight";
       };
-
-      serviceConfig = lib.mkMerge [
-        hardening
-
-        {
-          ExecStart = "${hindsight}/bin/hindsight-api";
-          StateDirectory = "hindsight";
-          CacheDirectory = "hindsight";
-          WorkingDirectory = "/var/lib/hindsight";
-        }
-      ];
     };
 
-    hindsight-control-plane = {
-      wantedBy = [ "multi-user.target" ];
-      wants = [ config.systemd.services.hindsight.name ];
-      after = [ config.systemd.services.hindsight.name ];
-
-      environment = {
-        HOSTNAME = "127.0.0.1";
-        PORT = toString controlPlanePort;
-        HINDSIGHT_CP_DATAPLANE_API_URL = "http://127.0.0.1:${toString port}";
-      };
-
-      serviceConfig = lib.mkMerge [
-        hardening
-
-        {
-          ExecStart = "${controlPlane}/bin/hindsight-control-plane";
-        }
-      ];
-    };
-  };
-
-  services = {
     custom-netdata.extraPrometheusJobs = [
       {
         name = "Hindsight";
-        url = "http://127.0.0.1:${toString port}/metrics";
+        url = "http://127.0.0.1:${toString config.services.hindsight.port}/metrics";
       }
     ];
 
@@ -203,7 +75,7 @@ in
         '';
 
         locations."/" = {
-          proxyPass = "http://127.0.0.1:${toString controlPlanePort}";
+          proxyPass = "http://127.0.0.1:${toString config.services.hindsight.controlPlanePort}";
 
           extraConfig = ''
             include /run/nginx-authelia/auth.conf;
@@ -216,6 +88,6 @@ in
   };
 
   networking.firewall.interfaces.${config.services.tailscale.interfaceName}.allowedTCPPorts = [
-    port
+    config.services.hindsight.port
   ];
 }
