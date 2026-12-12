@@ -47,6 +47,10 @@ let
     UMask = "0077";
   };
 
+  bankValidators = pkgs.runCommand "hindsight-bank-validators" { } ''
+    install -D ${./hindsight/bank-validators.py} $out/hindsight_bank_validators.py
+  '';
+
   hindsight = pkgs.llm-agents.hindsight.overridePythonAttrs (old: {
     # Upstream leaves torch out of the default closure; the default `local`
     # embeddings/reranker providers need it.
@@ -75,6 +79,11 @@ in
           };
         };
       };
+    };
+    bankValidators = lib.mkOption {
+      type = lib.types.attrsOf lib.types.path;
+      default = { };
+      description = "Python file per Hindsight bank that defines a `Validator` class. Its `validate_mental_model_candidate(ctx)` accepts or rejects (with `retry = true` to redraft) the pages the bank generates";
     };
     environment = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
@@ -131,6 +140,10 @@ in
           HINDSIGHT_API_LLM_PROVIDER = "ollama";
           HINDSIGHT_API_LLM_BASE_URL = cfg.llm.baseUrl;
           HINDSIGHT_API_LLM_MODEL = cfg.llm.model;
+
+          PYTHONPATH = "${bankValidators}";
+          HINDSIGHT_API_OPERATION_VALIDATOR_EXTENSION = "hindsight_bank_validators:BankValidators";
+          HINDSIGHT_API_OPERATION_VALIDATOR_BANKS = lib.toJSON cfg.bankValidators;
 
           # Embeddings/reranker providers default to `local`.
           HF_HOME = "/var/cache/hindsight/huggingface";

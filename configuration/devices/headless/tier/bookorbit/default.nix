@@ -419,5 +419,7 @@ in
         };
       };
     };
+
+    hindsight.bankValidators.books = ./hindsight-sync/page-validator.py;
   };
 }

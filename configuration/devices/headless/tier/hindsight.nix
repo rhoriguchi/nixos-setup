@@ -47,6 +47,10 @@ in
         # LLM timeout (~30k tokens, 5 min), blocking the single ollama slot and
         # starving retain.
         HINDSIGHT_API_REFLECT_MAX_COMPLETION_TOKENS = toString (1024 * 8);
+
+        # The 0.9 default makes gemma4:12b stop after the first section of a
+        # page or report nothing found, so pages come out as a bare overview.
+        HINDSIGHT_API_LLM_TEMPERATURE_REFLECT = "0.2";
       };
     };
 
