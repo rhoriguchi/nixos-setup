@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import posixpath
@@ -131,6 +132,77 @@ BOOKS_QUERY = """
                   f.mtime
               ORDER BY
                   b.id
+              """
+
+METADATA_FIELDS = (
+    ("library", "Library"),
+    ("added", "Added"),
+    ("subtitle", "Subtitle"),
+    ("edition", "Edition"),
+    ("publisher", "Publisher"),
+    ("published", "Published"),
+    ("original_published_year", "Originally published"),
+    ("language", "Language"),
+    ("page_count", "Pages"),
+    ("duration_seconds", "Duration in seconds"),
+    ("abridged", "Abridged"),
+    ("isbn10", "ISBN-10"),
+    ("isbn13", "ISBN-13"),
+    ("rating", "Rating"),
+    ("narrators", "Narrators"),
+    ("genres", "Genres"),
+    ("tags", "Tags"),
+    ("formats", "Formats"),
+)
+
+METADATA_QUERY = """
+              SELECT
+                  b.id,
+                  json_strip_nulls (json_build_object('library', l.name, 'added', b.added_at::date, 'subtitle', m.subtitle, 'edition', m.edition_name, 'publisher', m.publisher, 'published', COALESCE(m.published_date::text, m.published_year::text), 'original_published_year', m.original_published_year, 'language', m.language, 'page_count', m.page_count, 'duration_seconds', m.duration_seconds, 'abridged', m.abridged, 'isbn10', m.isbn10, 'isbn13', m.isbn13, 'rating', m.rating, 'narrators', (
+                              SELECT
+                                  json_agg(n.name ORDER BY bn.display_order)
+                              FROM book_narrators bn
+                              JOIN narrators n ON n.id = bn.narrator_id
+                              WHERE
+                                  bn.book_id = b.id), 'genres', (
+                                  SELECT
+                                      json_agg(g.name ORDER BY g.name)
+                                  FROM book_genres bg
+                                  JOIN genres g ON g.id = bg.genre_id
+                                  WHERE
+                                      bg.book_id = b.id), 'tags', (
+                                      SELECT
+                                          json_agg(t.name ORDER BY t.name)
+                                      FROM book_tags bt
+                                      JOIN tags t ON t.id = bt.tag_id
+                                  WHERE
+                                      bt.book_id = b.id), 'formats', (
+                                      SELECT
+                                          json_agg(bf.format ORDER BY bf.sort_order NULLS LAST, bf.id)
+                                      FROM book_files bf
+                                  WHERE
+                                      bf.book_id = b.id
+                                      AND bf.role = 'content'), 'provider_ids', json_build_object('Amazon', m.amazon_id, 'Aladin', m.aladin_id, 'Audible', m.audible_id, 'ComicVine', m.comicvine_id, 'Goodreads', m.goodreads_id, 'Google Books', m.google_books_id, 'Hardcover', m.hardcover_id, 'Hardcover edition', m.hardcover_edition_id, 'iTunes', m.itunes_id, 'Kobo', m.kobo_id, 'Libro.fm', m.librofm_id, 'Lubimyczytac', m.lubimyczytac_id, 'Open Library', m.open_library_id, 'RanobeDB', m.ranobedb_id), 'community_ratings', (
+                                      SELECT
+                                          json_agg(json_build_object('provider', r.provider, 'rating', r.rating, 'count', COALESCE(r.rating_count, 0))
+                                          ORDER BY r.provider)
+                                      FROM book_community_ratings r
+                                  WHERE
+                                      r.book_id = b.id
+                                      AND r.rating IS NOT NULL), 'custom_fields', (
+                                      SELECT
+                                          json_agg(json_build_object('label', f.label, 'value', COALESCE(v.value_text, v.value_number::text, v.value_date::text, v.value_boolean::text))
+                                          ORDER BY f.display_order, f.id)
+                                      FROM book_custom_metadata_values v
+                                      JOIN custom_metadata_fields f ON f.id = v.field_id
+                                  WHERE
+                                      v.book_id = b.id), 'description', m.description))
+              FROM
+                  books b
+                  LEFT JOIN libraries l ON l.id = b.library_id
+                  LEFT JOIN book_metadata m ON m.book_id = b.id
+              WHERE
+                  b.id = ANY (%(book_ids)s)
               """
 
 
@@ -408,6 +480,67 @@ def document_id(book_id, number):
     return f"bookorbit-book-{book_id}-{number:04d}"
 
 
+def metadata_document_id(book_id):
+    return f"bookorbit-book-{book_id}-metadata"
+
+
+def format_value(value):
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, list):
+        return ", ".join(format_value(item) for item in value)
+    return str(value)
+
+
+def html_text(markup):
+    extractor = TextExtractor()
+    extractor.feed(markup)
+    extractor.close()
+    return extractor.text()
+
+
+def metadata_text(title, authors, series, metadata):
+    """Renders the BookOrbit metadata of a book; the text is stable, so its hash only changes when the metadata does"""
+    lines = [f"Title: {title}"]
+    if authors:
+        lines.append(f"Authors: {', '.join(authors)}")
+    if series:
+        lines.append(
+            "Series: "
+            + ", ".join(
+                f"{name} #{index}" if index else name for _, name, index in series
+            )
+        )
+    for key, label in METADATA_FIELDS:
+        if metadata.get(key) not in (None, "", []):
+            lines.append(f"{label}: {format_value(metadata[key])}")
+    if metadata.get("provider_ids"):
+        lines.append(
+            "Provider IDs: "
+            + "; ".join(
+                f"{name}: {value}" for name, value in metadata["provider_ids"].items()
+            )
+        )
+    if metadata.get("community_ratings"):
+        lines.append(
+            "Community ratings: "
+            + "; ".join(
+                f"{rating['provider']}: {rating['rating']} ({rating['count']} ratings)"
+                for rating in metadata["community_ratings"]
+            )
+        )
+    for field in metadata.get("custom_fields") or []:
+        if "value" in field:
+            lines.append(f"{field['label']}: {field['value']}")
+    if metadata.get("description"):
+        lines.append(f"Description:\n{html_text(metadata['description'])}")
+    return "\n".join(lines)
+
+
+def metadata_digest(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
 def update_tags(book_id, count, tags):
     for number in range(1, count + 1):
         # A 404 means the section is still queued; failing keeps the old tags in state so the next run retries
@@ -562,14 +695,16 @@ def ensure_pages(book_id, title, series, previous):
     return placement, pages, changed
 
 
-def retain(book_id, title, authors, tags, scopes, sections):
-    # Async batches reject items sharing a document id, so each section is its own document; a stable id makes a retry replace it
+def retain(book_id, title, authors, tags, scopes, documents):
+    """documents are (document id, section title, text) triples"""
+    # Async batches reject items sharing a document id, so each document is its own item; a stable id makes a retry replace it
     byline = f"Book '{title}' by {', '.join(authors)}" if authors else f"Book '{title}'"
+    HINDSIGHT.ensure_retain_strategy(STRATEGY_NAME, STRATEGY)
     HINDSIGHT.retain(
         [
             {
                 "content": text,
-                "document_id": document_id(book_id, number),
+                "document_id": doc_id,
                 "context": f"{byline}, section '{section_title}'",
                 "metadata": {
                     "book_id": str(book_id),
@@ -581,9 +716,24 @@ def retain(book_id, title, authors, tags, scopes, sections):
                 "observation_scopes": scopes,
                 "strategy": STRATEGY_NAME,
             }
-            for number, (section_title, text) in enumerate(sections, start=1)
+            for doc_id, section_title, text in documents
         ]
     )
+
+
+def retain_metadata(book_id, title, authors, tags, scopes, text):
+    retain(
+        book_id,
+        title,
+        authors,
+        tags,
+        scopes,
+        [(metadata_document_id(book_id), "Metadata", text)],
+    )
+
+
+def delete_metadata_document(book_id):
+    HINDSIGHT.delete_document(metadata_document_id(book_id))
 
 
 def remove_deleted_books(state, state_path, books):
@@ -607,6 +757,7 @@ def remove_deleted_books(state, state_path, books):
             continue
         try:
             delete_documents(key, range(1, state[key]["sections"] + 1))
+            delete_metadata_document(key)
             delete_pages(state[key])
             del state[key]
             save_json(state_path, state)
@@ -619,12 +770,24 @@ def remove_deleted_books(state, state_path, books):
     return removed, failures
 
 
-def refresh_book(previous, book_id, title, series, tags):
-    """Same file: the text is not re-processed, only changed tags and a missing page are fixed; returns the new state or None when nothing changed"""
-    changed = previous.get("tags") != tags
-    if changed:
+def refresh_book(previous, book_id, title, authors, series, tags, scopes, text):
+    """Same file: the text is not re-processed, only changed tags, changed metadata and a missing page are fixed; returns the new state or None when nothing changed"""
+    tags_changed = previous.get("tags") != tags
+    changed = tags_changed
+    metadata = previous.get("metadata")
+    if tags_changed:
         update_tags(book_id, previous["sections"], tags)
         print(f"updated tags of book {book_id}: {tags}", flush=True)
+
+    if previous["sections"]:
+        digest = metadata_digest(text)
+        if digest != metadata:
+            retain_metadata(book_id, title, authors, tags, scopes, text)
+            metadata = digest
+            changed = True
+            print(f"updated metadata of book {book_id}", flush=True)
+        elif tags_changed:
+            HINDSIGHT.set_document_tags(metadata_document_id(book_id), tags)
 
     placement = {key: previous.get(key) for key in PLACEMENT_KEYS}
     pages = previous.get("pages") or {}
@@ -634,11 +797,11 @@ def refresh_book(previous, book_id, title, series, tags):
 
     if not changed:
         return None
-    return {**previous, "tags": tags, **placement, "pages": pages}
+    return {**previous, "tags": tags, "metadata": metadata, **placement, "pages": pages}
 
 
 def index_book(
-    previous, book_id, title, authors, series, tags, scopes, path, fingerprint
+    previous, book_id, title, authors, series, tags, scopes, text, path, fingerprint
 ):
     sections = epub_sections(path)
     placement = {key: previous.get(key) for key in PLACEMENT_KEYS}
@@ -651,11 +814,16 @@ def index_book(
             flush=True,
         )
     else:
-        HINDSIGHT.ensure_retain_strategy(STRATEGY_NAME, STRATEGY)
         if previous.get("scopes") != scopes:
             # Retaining unchanged text is a metadata-only update that keeps the old observation scopes, so the documents are stored again from scratch
             delete_documents(book_id, range(1, previous.get("sections", 0) + 1))
-        retain(book_id, title, authors, tags, scopes, sections)
+            delete_metadata_document(book_id)
+        documents = [
+            (document_id(book_id, number), section_title, section_text)
+            for number, (section_title, section_text) in enumerate(sections, start=1)
+        ]
+        documents.append((metadata_document_id(book_id), "Metadata", text))
+        retain(book_id, title, authors, tags, scopes, documents)
         placement, pages, _ = ensure_pages(book_id, title, series, previous)
         print(
             f"retained book {book_id} '{title}' with tags {tags}: {len(sections)} sections",
@@ -665,6 +833,8 @@ def index_book(
     # Sections beyond the new count are left over from a longer earlier revision
     delete_documents(book_id, range(len(sections) + 1, previous.get("sections", 0) + 1))
     if not sections:
+        if previous.get("metadata"):
+            delete_metadata_document(book_id)
         delete_pages(previous)
         placement, pages = dict.fromkeys(PLACEMENT_KEYS), {}
 
@@ -673,12 +843,13 @@ def index_book(
         "scopes": scopes,
         "tags": tags,
         "sections": len(sections),
+        "metadata": metadata_digest(text) if sections else None,
         **placement,
         "pages": pages,
     }
 
 
-def sync_book(state, state_path, row):
+def sync_book(state, state_path, row, metadata):
     """Returns "added", "updated" or None when the book is up to date"""
     book_id, title, authors, series, path, fingerprint = row
 
@@ -687,6 +858,7 @@ def sync_book(state, state_path, row):
     title = title or posixpath.splitext(posixpath.basename(path))[0]
     tags = book_tags(book_id, title, series)
     scopes = book_scopes(book_id, series)
+    text = metadata_text(title, authors, series, metadata[book_id])
     # A changed scope list only takes effect on newly retained text, so the book is retained again
     same_file = (
         previous.get("fingerprint") == fingerprint and previous.get("scopes") == scopes
@@ -696,12 +868,23 @@ def sync_book(state, state_path, row):
         return None
 
     if same_file:
-        new_state = refresh_book(previous, book_id, title, series, tags)
+        new_state = refresh_book(
+            previous, book_id, title, authors, series, tags, scopes, text
+        )
         if new_state is None:
             return None
     else:
         new_state = index_book(
-            previous, book_id, title, authors, series, tags, scopes, path, fingerprint
+            previous,
+            book_id,
+            title,
+            authors,
+            series,
+            tags,
+            scopes,
+            text,
+            path,
+            fingerprint,
         )
 
     state[key] = new_state
@@ -726,12 +909,13 @@ def main():
     state = load_state(state_path)
 
     rows = query(BOOKS_QUERY, {"synced_ids": [int(key) for key in state]})
+    metadata = dict(query(METADATA_QUERY, {"book_ids": [row[0] for row in rows]}))
     removed, failures = remove_deleted_books(state, state_path, rows)
     outcomes = Counter()
 
     for row in rows:
         try:
-            outcomes[sync_book(state, state_path, row)] += 1
+            outcomes[sync_book(state, state_path, row, metadata)] += 1
         except Exception as e:
             failures += 1
             print(f"failed to retain book {row[0]}: {e}", file=sys.stderr, flush=True)
