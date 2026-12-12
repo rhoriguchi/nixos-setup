@@ -43,6 +43,11 @@
       url = "github:NixOS/nixpkgs/pull/591404/head";
       flake = false;
     };
+
+    tautulli = {
+      url = "github:NixOS/nixpkgs/pull/601112/head";
+      flake = false;
+    };
   };
 
   outputs =
@@ -89,6 +94,9 @@
           superfile =
             prev.callPackage (import "${inputs.superfile}/pkgs/by-name/su/superfile/package.nix")
               { };
+
+          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=601112
+          tautulli = prev.callPackage (import "${inputs.tautulli}/pkgs/by-name/ta/tautulli/package.nix") { };
         })
 
         # TODO remove when resolved
