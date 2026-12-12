@@ -6,6 +6,10 @@
       url = "github:NixOS/nixpkgs/pull/595163/head";
       flake = false;
     };
+    "nixos/headplane" = {
+      url = "github:NixOS/nixpkgs/pull/555876/head";
+      flake = false;
+    };
   };
 
   outputs =
@@ -25,6 +29,9 @@
         ollama-exporter =
           mkOverride "services/monitoring/prometheus/exporters"
             inputs."nixos/ollama-exporter";
+
+        # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=555876
+        headplane = mkOverride "services/networking/headplane" inputs."nixos/headplane";
       };
     };
 }
