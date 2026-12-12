@@ -332,8 +332,8 @@ let
                     temperature = "sensor.bedroom_h_t_gen3_temperature";
                     humidity = "sensor.bedroom_h_t_gen3_humidity";
                     labelPosition = "right";
-                    x = 337;
-                    y = 141;
+                    x = 235;
+                    y = 425;
                   })
 
                   (light "guest_room_closet_lights" "light.guest_room_closet_lights" 550 445)
@@ -365,7 +365,7 @@ let
                     temperature = "sensor.living_room_h_t_gen3_temperature";
                     humidity = "sensor.living_room_h_t_gen3_humidity";
                     labelPosition = "left";
-                    x = 565;
+                    x = 575;
                     y = 1088;
                   })
 
