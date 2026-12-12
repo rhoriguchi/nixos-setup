@@ -844,6 +844,7 @@
     },
     "local-module-overrides": {
       "inputs": {
+        "nixos/headplane": "nixos/headplane",
         "nixos/ollama-exporter": "nixos/ollama-exporter"
       },
       "locked": {
@@ -1085,6 +1086,23 @@
       "original": {
         "owner": "nvmd",
         "repo": "nixos-raspberrypi",
+        "type": "github"
+      }
+    },
+    "nixos/headplane": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796998612,
+        "narHash": "sha256-f/g8s23M0byQJ5qzhyPSjjBX/i4m0L4w680wa2aIz2A=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "25893428d8d3ab56ae5d7eaab0b086989b738be7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/555876/head",
+        "repo": "nixpkgs",
         "type": "github"
       }
     },
