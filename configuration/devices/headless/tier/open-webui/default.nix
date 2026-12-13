@@ -164,7 +164,7 @@ let
       }
       (
         lib.readFile (
-          pkgs.replaceVars ./hindsight-sync/hindsight-sync.py {
+          pkgs.replaceVars ./hindsight-sync/script.py {
             databasePath = "${config.services.open-webui.stateDir}/data/webui.db";
             inherit hindsightApiUrl;
 

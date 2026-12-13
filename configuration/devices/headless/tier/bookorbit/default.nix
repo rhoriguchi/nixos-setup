@@ -189,7 +189,7 @@ let
       }
       (
         lib.readFile (
-          pkgs.replaceVars ./hindsight-sync/hindsight-sync.py {
+          pkgs.replaceVars ./hindsight-sync/script.py {
             databaseUrl = config.services.bookorbit.environment.DATABASE_URL;
             hindsightApiUrl = "http://127.0.0.1:${config.systemd.services.hindsight.environment.HINDSIGHT_API_PORT}";
 
