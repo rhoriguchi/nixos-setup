@@ -63,7 +63,7 @@ BOOKS_QUERY = """
               SELECT
                   b.id,
                   m.title,
-                  COALESCE(array_agg(a.name ORDER BY ba.display_order) FILTER (WHERE a.id IS NOT NULL), '{}'),
+                  COALESCE(json_agg(json_build_array(a.id, a.name) ORDER BY ba.display_order) FILTER (WHERE a.id IS NOT NULL), '[]'::json),
                   COALESCE((
                       SELECT
                           json_agg(json_build_array(s.id, s.name, s.series_index)
@@ -441,25 +441,32 @@ def format_series_index(series_index):
     return f"{whole:0>2}.{fraction}" if fraction else f"{whole:0>2}"
 
 
-def book_tags(book_id, title, series):
-    """The shared tag, the book id and title tags, and an id tag and a name tag per series the book is in"""
-    names = sorted({" ".join(name.split()) for _, name, _ in series} - {""})
+def book_tags(book_id, title, authors, series):
+    """The shared tag, the book id and title tags, an id tag and a name tag per author, and an id tag and a name tag per series the book is in"""
+    series_names = sorted({" ".join(name.split()) for _, name, _ in series} - {""})
+    author_names = sorted({" ".join(name.split()) for _, name in authors} - {""})
     return [
         *TAGS,
         book_tag(book_id),
         f"title:{' '.join(title.split())}",
         *(
+            f"author-id:{author_id}"
+            for author_id in sorted(author_id for author_id, _ in authors)
+        ),
+        *(f"author:{name}" for name in author_names),
+        *(
             f"series-id:{series_id}"
             for series_id in sorted(series_id for series_id, _, _ in series)
         ),
-        *(f"series:{name}" for name in names),
+        *(f"series:{name}" for name in series_names),
     ]
 
 
-def book_scopes(book_id, series):
-    """Observations are built per book and per series, so book pages and series pages each find their own"""
+def book_scopes(book_id, authors, series):
+    """Observations are built per book, per author and per series, so book pages and series pages each find their own and shared universes link through the author"""
     return [
         [book_tag(book_id)],
+        *([f"author-id:{author_id}"] for author_id in sorted(a[0] for a in authors)),
         *([f"series-id:{series_id}"] for series_id in sorted(s[0] for s in series)),
     ]
 
@@ -852,13 +859,14 @@ def index_book(
 
 def sync_book(state, state_path, row, metadata):
     """Returns "added", "updated" or None when the book is up to date"""
-    book_id, title, authors, series, path, fingerprint = row
+    book_id, title, author_rows, series, path, fingerprint = row
+    authors = [name for _, name in author_rows]
 
     key = str(book_id)
     previous = state.get(key, {})
     title = title or posixpath.splitext(posixpath.basename(path))[0]
-    tags = book_tags(book_id, title, series)
-    scopes = book_scopes(book_id, series)
+    tags = book_tags(book_id, title, author_rows, series)
+    scopes = book_scopes(book_id, author_rows, series)
     text = metadata_text(title, authors, series, metadata[book_id])
     # A changed scope list or strategy only takes effect on newly retained text, so the book is retained again
     same_file = (
