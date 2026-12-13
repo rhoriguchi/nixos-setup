@@ -5,7 +5,7 @@
 }:
 
 buildPythonPackage {
-  pname = "hindsight-sync";
+  pname = "hindsight-common";
   version = "1.0.0";
   pyproject = true;
 

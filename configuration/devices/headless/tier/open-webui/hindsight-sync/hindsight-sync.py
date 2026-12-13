@@ -5,8 +5,7 @@ import sqlite3
 import sys
 import time
 from datetime import datetime, timezone
-
-from hindsight_sync import Hindsight, load_json, save_json
+from hindsight_common import Hindsight, load_json, save_json
 
 DATABASE_PATH = "@databasePath@"
 HINDSIGHT_API_URL = "@hindsightApiUrl@"

@@ -112,7 +112,7 @@
         (_: prev: {
           pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
             (pythonFinal: _: {
-              hindsight-sync = pythonFinal.callPackage ./hindsight-sync { };
+              hindsight-common = pythonFinal.callPackage ./hindsight-common { };
             })
           ];
 

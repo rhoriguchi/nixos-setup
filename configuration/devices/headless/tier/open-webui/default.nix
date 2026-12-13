@@ -158,7 +158,7 @@ let
   hindsightSyncScript =
     pkgs.writers.writePython3 "open-webui-hindsight-sync"
       {
-        libraries = [ pkgs.python3Packages.hindsight-sync ];
+        libraries = [ pkgs.python3Packages.hindsight-common ];
 
         flakeIgnore = [ "E501" ];
       }

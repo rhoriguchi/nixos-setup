@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ElementTree
 import zipfile
 from collections import Counter
 from decimal import Decimal
-from hindsight_sync import Hindsight, load_json, save_json
+from hindsight_common import Hindsight, load_json, save_json
 from html.parser import HTMLParser
 from urllib.parse import unquote
 

@@ -3,9 +3,9 @@ requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "hindsight-sync"
+name = "hindsight-common"
 version = "1.0.0"
 dependencies = ["requests"]
 
 [tool.setuptools]
-packages = ["hindsight_sync"]
+packages = ["hindsight_common"]

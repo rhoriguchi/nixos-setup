@@ -179,7 +179,7 @@ let
       {
         libraries = [
           pkgs.python3Packages.psycopg2
-          pkgs.python3Packages.hindsight-sync
+          pkgs.python3Packages.hindsight-common
         ];
 
         flakeIgnore = [
@@ -419,7 +419,5 @@ in
         };
       };
     };
-
-    hindsight.bankValidators.books = ./hindsight-sync/page-validator.py;
   };
 }
