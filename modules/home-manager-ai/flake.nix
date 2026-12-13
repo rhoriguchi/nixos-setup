@@ -3,7 +3,7 @@
 
   inputs = {
     ponytail = {
-      url = "github:DietrichGebert/ponytail?ref=v5.3.3";
+      url = "github:DietrichGebert/ponytail?ref=v5.4.0";
       flake = false;
     };
 
