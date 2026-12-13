@@ -167,9 +167,10 @@ let
           pkgs.replaceVars ./hindsight-sync/hindsight-sync.py {
             databasePath = "${config.services.open-webui.stateDir}/data/webui.db";
             inherit hindsightApiUrl;
-            quietSeconds = toString (60 * 5);
+
             bankPrefix = hindsightBankPrefix;
             userNamePattern = hindsightUserNamePattern;
+
             profileQuery = lib.toJSON (lib.removeSuffix "\n" (lib.readFile ./hindsight-sync/profile-query.md));
           }
         )

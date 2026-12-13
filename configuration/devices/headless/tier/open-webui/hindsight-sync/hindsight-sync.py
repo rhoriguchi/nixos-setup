@@ -9,7 +9,7 @@ from hindsight_common import Hindsight, load_json, save_json
 
 DATABASE_PATH = "@databasePath@"
 HINDSIGHT_API_URL = "@hindsightApiUrl@"
-QUIET_SECONDS = int("@quietSeconds@")
+QUIET_SECONDS = 60 * 5
 STATE_PATH = os.path.join(os.environ["STATE_DIRECTORY"], "synced-chats.json")
 
 BANK_PREFIX = "@bankPrefix@"
