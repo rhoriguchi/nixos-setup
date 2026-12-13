@@ -7,7 +7,11 @@ _: {
       {
         client_id = "bookorbit";
         client_name = "BookOrbit";
-        redirect_uris = [ "https://bookorbit.00a.ch/oauth2-callback" ];
+        redirect_uris = [
+          "bookorbit://oauth2-callback"
+
+          "https://bookorbit.00a.ch/oauth2-callback"
+        ];
 
         public = true;
         token_endpoint_auth_method = "none";
