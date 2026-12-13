@@ -48,6 +48,39 @@ in
         # starving retain.
         HINDSIGHT_API_REFLECT_MAX_COMPLETION_TOKENS = toString (1024 * 8);
 
+        # Defaults to 64000. A gemma4:12b retain chunk that loops (~28k tokens,
+        # 5 min) blocks the single ollama slot. Valid extractions of a 1500
+        # char chunk are ~500 tokens, so the cap turns a loop into a fast
+        # failure, after which hindsight splits the chunk and retries.
+        # Startup rejects values of 3000 or less.
+        HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS = toString (1024 * 3);
+
+        # The 0.1 default decodes almost greedily, so a chunk that is too
+        # small to split loops again on every retry and fails the whole
+        # document.
+        HINDSIGHT_API_LLM_TEMPERATURE_RETAIN = "0.4";
+
+        # With the default sampling 25-70% of gemma4:12b retain calls repeat
+        # the same JSON element (usually the entities list) until the
+        # completion cap, whatever the chunk size, and a chunk that is too
+        # small to split then fails the whole document. Measured on 800 char
+        # chunks: 0 of 12 loop with these penalties, 11 of 16 without; replies
+        # average ~140 tokens. num_predict wins over the 3072 cap that
+        # hindsight enforces as a minimum, so a loop that remains ends in ~10s.
+        HINDSIGHT_API_RETAIN_LLM_EXTRA_BODY = lib.toJSON {
+          options = {
+            num_predict = 1024;
+            frequency_penalty = 0.5;
+            presence_penalty = 0.3;
+          };
+        };
+
+        # With 10 slots, 8 retains queue behind the single ollama slot and hit
+        # the 1h wall-clock limit while still waiting. 2 of the 4 slots are
+        # reserved for consolidation.
+        HINDSIGHT_API_WORKER_MAX_SLOTS = "4";
+        HINDSIGHT_API_RETAIN_WALL_TIMEOUT = toString (60 * 60 * 2);
+
         # The 0.9 default makes gemma4:12b stop after the first section of a
         # page or report nothing found, so pages come out as a bare overview.
         HINDSIGHT_API_LLM_TEMPERATURE_REFLECT = "0.2";

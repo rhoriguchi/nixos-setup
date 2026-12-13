@@ -126,6 +126,29 @@ class Hindsight:
     def retain(self, items):
         self.request("POST", "/memories", json={"async": True, "items": items})
 
+    def document_ids(self):
+        ids = set()
+        offset = 0
+        while True:
+            items = self.request(
+                "GET", "/documents", params={"limit": 1000, "offset": offset}
+            ).json()["items"]
+            ids.update(item["id"] for item in items)
+            if len(items) < 1000:
+                return ids
+            offset += 1000
+
+    def has_active_retains(self):
+        return any(
+            self.request(
+                "GET",
+                "/operations",
+                params={"status": status, "type": operation_type, "limit": 1},
+            ).json()["total"]
+            for operation_type in ("retain", "batch_retain")
+            for status in ("pending", "processing")
+        )
+
     def sync_folder(self, name, parent_id=None, folder_id=None):
         """Creates the folder, or renames and moves it when it differs; the folder is looked up by name under the parent unless its id is given; returns its id and "created", "updated" or None when it was up to date"""
         if folder_id is None:

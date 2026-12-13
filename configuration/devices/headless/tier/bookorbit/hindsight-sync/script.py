@@ -857,8 +857,42 @@ def index_book(
     }
 
 
-def sync_book(state, state_path, row, metadata):
-    """Returns "added", "updated" or None when the book is up to date"""
+def restore_missing_documents(
+    previous, book_id, title, authors, tags, scopes, text, path, stored
+):
+    """Retains again the documents of an indexed book that Hindsight does not hold, which are the ones whose retain failed; returns how many were sent"""
+    if not previous.get("sections"):
+        return 0
+    missing = {
+        doc_id
+        for doc_id in (
+            *(document_id(book_id, n) for n in range(1, previous["sections"] + 1)),
+            metadata_document_id(book_id),
+        )
+        if doc_id not in stored
+    }
+    if not missing:
+        return 0
+
+    documents = [
+        (document_id(book_id, number), section_title, section_text)
+        for number, (section_title, section_text) in enumerate(
+            epub_sections(path), start=1
+        )
+        if document_id(book_id, number) in missing
+    ]
+    if metadata_document_id(book_id) in missing:
+        documents.append((metadata_document_id(book_id), "Metadata", text))
+    retain(book_id, title, authors, tags, scopes, documents)
+    print(
+        f"retained again {len(documents)} missing documents of book {book_id} '{title}'",
+        flush=True,
+    )
+    return len(documents)
+
+
+def sync_book(state, state_path, row, metadata, stored):
+    """Returns "added", "updated", "restored" or None when the book is up to date; stored is the set of document ids in Hindsight, or None when retains are still queued"""
     book_id, title, author_rows, series, path, fingerprint = row
     authors = [name for _, name in author_rows]
 
@@ -883,6 +917,10 @@ def sync_book(state, state_path, row, metadata):
             previous, book_id, title, authors, series, tags, scopes, text
         )
         if new_state is None:
+            if stored is not None and restore_missing_documents(
+                previous, book_id, title, authors, tags, scopes, text, path, stored
+            ):
+                return "restored"
             return None
     else:
         new_state = index_book(
@@ -923,10 +961,12 @@ def main():
     metadata = dict(query(METADATA_QUERY, {"book_ids": [row[0] for row in rows]}))
     removed, failures = remove_deleted_books(state, state_path, rows)
     outcomes = Counter()
+    # Retains are async and a failed one is never repeated, so once none is queued the stored documents show which are missing; while some are queued a missing document may still arrive
+    stored = None if HINDSIGHT.has_active_retains() else HINDSIGHT.document_ids()
 
     for row in rows:
         try:
-            outcomes[sync_book(state, state_path, row, metadata)] += 1
+            outcomes[sync_book(state, state_path, row, metadata, stored)] += 1
         except Exception as e:
             failures += 1
             print(f"failed to retain book {row[0]}: {e}", file=sys.stderr, flush=True)
@@ -935,7 +975,7 @@ def main():
         prune_folders(state)
 
     print(
-        f"sync finished: {len(rows)} books, {outcomes['added']} added, {outcomes['updated']} updated, {removed} removed, {failures} failed",
+        f"sync finished: {len(rows)} books, {outcomes['added']} added, {outcomes['updated']} updated, {outcomes['restored']} restored, {removed} removed, {failures} failed",
         flush=True,
     )
 
