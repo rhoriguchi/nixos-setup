@@ -192,10 +192,6 @@ let
           pkgs.replaceVars ./hindsight-sync/hindsight-sync.py {
             databaseUrl = config.services.bookorbit.environment.DATABASE_URL;
             hindsightApiUrl = "http://127.0.0.1:${config.systemd.services.hindsight.environment.HINDSIGHT_API_PORT}";
-            strategy = lib.toJSON {
-              retain_extraction_mode = "chunks";
-              retain_chunk_size = 1500;
-            };
 
             chapterSummariesQuery = lib.toJSON (lib.readFile ./hindsight-sync/chapter-summaries-query.md);
             charactersQuery = lib.toJSON (lib.readFile ./hindsight-sync/characters-query.md);

@@ -17,7 +17,7 @@ DATABASE_URL = "@databaseUrl@"
 HINDSIGHT_API_URL = "@hindsightApiUrl@"
 
 BANK = "books"
-STRATEGY = json.loads(r"""@strategy@""")
+STRATEGY = {"retain_extraction_mode": "verbatim", "retain_chunk_size": 1500}
 STRATEGY_NAME = "book"
 TAGS = ["bookorbit"]
 MIN_SECTION_CHARS = 100
@@ -814,8 +814,8 @@ def index_book(
             flush=True,
         )
     else:
-        if previous.get("scopes") != scopes:
-            # Retaining unchanged text is a metadata-only update that keeps the old observation scopes, so the documents are stored again from scratch
+        if previous.get("scopes") != scopes or previous.get("strategy") != STRATEGY:
+            # Retaining unchanged text is a metadata-only update that keeps the old scopes and extraction, so the documents are stored again from scratch
             delete_documents(book_id, range(1, previous.get("sections", 0) + 1))
             delete_metadata_document(book_id)
         documents = [
@@ -841,6 +841,7 @@ def index_book(
     return {
         "fingerprint": fingerprint,
         "scopes": scopes,
+        "strategy": STRATEGY,
         "tags": tags,
         "sections": len(sections),
         "metadata": metadata_digest(text) if sections else None,
@@ -859,9 +860,11 @@ def sync_book(state, state_path, row, metadata):
     tags = book_tags(book_id, title, series)
     scopes = book_scopes(book_id, series)
     text = metadata_text(title, authors, series, metadata[book_id])
-    # A changed scope list only takes effect on newly retained text, so the book is retained again
+    # A changed scope list or strategy only takes effect on newly retained text, so the book is retained again
     same_file = (
-        previous.get("fingerprint") == fingerprint and previous.get("scopes") == scopes
+        previous.get("fingerprint") == fingerprint
+        and previous.get("scopes") == scopes
+        and previous.get("strategy") == STRATEGY
     )
 
     if same_file and previous.get("tags") == tags and not previous.get("sections"):
