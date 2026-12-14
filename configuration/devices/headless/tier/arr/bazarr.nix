@@ -183,6 +183,7 @@ let
               general = {
                 instance_name = "Bazarr ${getName type}";
                 base_url = "/${type}";
+                allowed_hosts = [ "bazarr.00a.ch" ];
 
                 path_mappings = [
                   [

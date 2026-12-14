@@ -9,6 +9,11 @@
       flake = false;
     };
 
+    bazarr = {
+      url = "github:NixOS/nixpkgs/pull/601872/head";
+      flake = false;
+    };
+
     battery-state-card = {
       url = "github:NixOS/nixpkgs/pull/600430/head";
       flake = false;
@@ -59,6 +64,9 @@
           adguardhome =
             prev.callPackage (import "${inputs.adguardhome}/pkgs/by-name/ad/adguardhome/package.nix")
               { };
+
+          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=601872
+          bazarr = prev.callPackage (import "${inputs.bazarr}/pkgs/by-name/ba/bazarr/package.nix") { };
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=600080
           bookorbit =

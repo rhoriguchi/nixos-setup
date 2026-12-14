@@ -83,6 +83,23 @@
         "type": "github"
       }
     },
+    "bazarr": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797170446,
+        "narHash": "sha256-EUJt2SoEnzv38q7HFo82dVTqiIPYtdIvqN3NatoY8JA=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "0d10ab123a30973e1c47357c163e573911234bbe",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/601872/head",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "bookorbit": {
       "flake": false,
       "locked": {
@@ -861,6 +878,7 @@
       "inputs": {
         "adguardhome": "adguardhome",
         "battery-state-card": "battery-state-card",
+        "bazarr": "bazarr",
         "bookorbit": "bookorbit",
         "easy-floorplan": "easy-floorplan",
         "gamedig": "gamedig",
