@@ -4,28 +4,8 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs?ref=nixos-unstable";
 
-    adguardhome = {
-      url = "github:NixOS/nixpkgs/pull/598387/head";
-      flake = false;
-    };
-
-    bazarr = {
-      url = "github:NixOS/nixpkgs/pull/601872/head";
-      flake = false;
-    };
-
-    battery-state-card = {
-      url = "github:NixOS/nixpkgs/pull/600430/head";
-      flake = false;
-    };
-
     bookorbit = {
       url = "github:NixOS/nixpkgs/pull/600080/head";
-      flake = false;
-    };
-
-    easy-floorplan = {
-      url = "github:NixOS/nixpkgs/pull/600420/head";
       flake = false;
     };
 
@@ -60,32 +40,10 @@
     {
       overlays.default = nixpkgs.lib.composeManyExtensions [
         (_: prev: {
-          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=598387
-          adguardhome =
-            prev.callPackage (import "${inputs.adguardhome}/pkgs/by-name/ad/adguardhome/package.nix")
-              { };
-
-          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=601872
-          bazarr = prev.callPackage (import "${inputs.bazarr}/pkgs/by-name/ba/bazarr/package.nix") { };
-
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=600080
           bookorbit =
             prev.callPackage (import "${inputs.bookorbit}/pkgs/by-name/bo/bookorbit/package.nix")
               { };
-
-          home-assistant-custom-lovelace-modules = prev.home-assistant-custom-lovelace-modules // {
-            # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=600430
-            battery-state-card =
-              prev.callPackage
-                "${inputs.battery-state-card}/pkgs/servers/home-assistant/custom-lovelace-modules/battery-state-card/package.nix"
-                { };
-
-            # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=600420
-            easy-floorplan =
-              prev.callPackage
-                "${inputs.easy-floorplan}/pkgs/servers/home-assistant/custom-lovelace-modules/easy-floorplan/package.nix"
-                { };
-          };
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=467867
           gamedig = prev.callPackage (import "${inputs.gamedig}/pkgs/by-name/ga/gamedig/package.nix") { };
