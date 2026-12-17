@@ -18,6 +18,16 @@ let
     tvtracktime = 258;
   };
 
+  # `tailscale ping` exits 1 on a DERP pong unless --until-direct=false is set
+  tailscalePingWrapper = pkgs.writeShellScriptBin "tailscale" ''
+    if [ "''${1:-}" = ping ]; then
+      shift
+      exec ${config.services.tailscale.package}/bin/tailscale ping --until-direct=false "$@"
+    fi
+
+    exec ${config.services.tailscale.package}/bin/tailscale "$@"
+  '';
+
   tailscaleMonitorHostnames = lib.pipe tailscaleIps [
     (lib.filterAttrs (_: value: value.monitoring or true))
     lib.attrNames
@@ -317,7 +327,7 @@ in
           wrapProgram $out/bin/uptime-kuma-server \
             --prefix PATH : ${
               lib.makeBinPath [
-                config.services.tailscale.package
+                tailscalePingWrapper
                 pkgs.gamedig
               ]
             }
