@@ -32,7 +32,7 @@
         {
           action = "notify.home_assistant_bot";
           data = {
-            message = "{{ trigger.to_state.name }} has low battery (10% or less)";
+            message = "{{ trigger.to_state.name | regex_replace(' battery', '', ignorecase=True) }} has low battery (10% or less)";
             target = [ "1285383628527763579" ];
           };
         }
