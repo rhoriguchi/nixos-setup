@@ -52,11 +52,11 @@
     "bookorbit": {
       "flake": false,
       "locked": {
-        "lastModified": 1796857382,
-        "narHash": "sha256-AymDvYqAxw/ooew/uvBv4M+P1ct3QMvuUu2FROVboJc=",
+        "lastModified": 1797475435,
+        "narHash": "sha256-OiD+vZy2Ej4TWufZT4EV18gsA/wHnaRpDM4p96dwd4M=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "e9a047f2cff269cfb9bfd45220cb2d730c795bb2",
+        "rev": "1088aff1903802173a67f563223231948604cb89",
         "type": "github"
       },
       "original": {
