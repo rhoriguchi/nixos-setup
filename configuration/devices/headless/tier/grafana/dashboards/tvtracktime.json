@@ -3441,23 +3441,7 @@
             ]
           }
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Requests"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "gradient"
-                }
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 12,
@@ -3476,7 +3460,13 @@
           ],
           "show": false
         },
-        "showHeader": true
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "Requests"
+          }
+        ]
       },
       "pluginVersion": "12.4.2",
       "targets": [
@@ -3486,13 +3476,13 @@
             "uid": "P8E80F9AEF21F6940"
           },
           "editorMode": "code",
-          "expr": "topk(10, sum by (geoip_country_name) (count_over_time({job=\"nginx\", vhost=\"tvtracktime.com\"} | geoip_country_name != \"\" [$__range])))",
+          "expr": "sum by (geoip_country_name) (count_over_time({job=\"nginx\", vhost=\"tvtracktime.com\"} | geoip_country_name != \"\" [$__range]))",
           "legendFormat": "__auto",
           "queryType": "instant",
           "refId": "A"
         }
       ],
-      "title": "Top countries",
+      "title": "Requests by country",
       "transformations": [
         {
           "id": "labelsToFields",
@@ -3512,11 +3502,11 @@
             },
             "indexByName": {
               "geoip_country_name": 0,
-              "Value": 1
+              "Value #A": 1
             },
             "renameByName": {
               "geoip_country_name": "Country",
-              "Value": "Requests"
+              "Value #A": "Requests"
             }
           }
         },
