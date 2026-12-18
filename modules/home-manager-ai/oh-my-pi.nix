@@ -51,8 +51,6 @@ let
       ++ [
         (agentJail.combinators.try-readwrite "${homeDirectory}/.omp")
 
-        (agentJail.combinators.set-env "PUPPETEER_EXECUTABLE_PATH" "${pkgs.chromium}/bin/chromium")
-
         (agentJail.combinators.add-runtime ''
           case "$(realpath "$PWD")" in
             /tmp | /tmp/*)
@@ -363,7 +361,6 @@ in
         };
 
         advisor.enabled = true;
-        browser.enabled = true;
         display.showTokenUsage = true;
         github.enabled = true;
         treeFilterMode = "all";

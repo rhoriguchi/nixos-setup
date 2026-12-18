@@ -126,6 +126,11 @@ let
         - Write to the Nix store; it is mounted read-only.
         - Open a pull request (e.g. `gh pr create`) without asking the user first.
 
+        ## Browser
+
+        - Chromium is at `${pkgs.chromium}/bin/chromium` (not on `PATH`). Start one with `${pkgs.chromium}/bin/chromium --headless=new --no-sandbox --disable-gpu --remote-debugging-port=0 about:blank 2>/tmp/chromium.log &` (`--no-sandbox` is required inside this sandbox). The port is random because the network is shared with the host and other agents; take it from the `DevTools listening on ws://127.0.0.1:<port>/...` line in `/tmp/chromium.log`, then drive it over the DevTools protocol (e.g. puppeteer-core or playwright `connectOverCDP`). That endpoint is unauthenticated and reachable by every process on the host, so stop the browser when done. For one-off captures use the same binary with `--headless=new --no-sandbox --disable-gpu --screenshot=/tmp/page.png <url>` or `--dump-dom <url>`.
+        - Every sandbox run starts with a brand new browser: `~/.config/chromium` and `~/.cache/chromium` are throwaway tmpfs mounts, so there is no history, cookies, cache or login. Nothing from your own browser is reachable.
+
         ## Available packages
 
         ${lib.concatMapStringsSep "\n" (package: "- ${package.name} ${package.version}") packages}
@@ -268,6 +273,15 @@ let
   mountJailTmp = jail.combinators.add-runtime ''
     RUNTIME_ARGS+=(--bind "$(mktemp -d)" /tmp)
   '';
+
+  freshChromiumProfile = jail.combinators.add-runtime ''
+    RUNTIME_ARGS+=(
+      --tmpfs "${configHome}/chromium"
+      --tmpfs "${configHome}/chromium-headless"
+      --tmpfs "${config.xdg.cacheHome}/chromium"
+      --tmpfs "${config.xdg.cacheHome}/chromium-headless"
+    )
+  '';
 in
 {
   inherit (jail) combinators;
@@ -294,6 +308,8 @@ in
           mountJailTmp
 
           mountCwd
+
+          freshChromiumProfile
 
           (writeSandboxAgentsFile name allPkgs)
 
