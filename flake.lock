@@ -848,11 +848,11 @@
     "netdata": {
       "flake": false,
       "locked": {
-        "lastModified": 1795296033,
-        "narHash": "sha256-s9htOjLwUZNybZNFrxSN4CWXfTYKn5/yp1WT6aWSRcE=",
+        "lastModified": 1797634075,
+        "narHash": "sha256-tHz4hAYsC6F9U+R4hiTkLMVKXv0JqGPWiDFgms8/mHc=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "8dccb5fef88aa891d34c5f0144c880e228d7ad1c",
+        "rev": "69c59cddb2b5e976ac8e7aba318a2e138fe2f478",
         "type": "github"
       },
       "original": {
