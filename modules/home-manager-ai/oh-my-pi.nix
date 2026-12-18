@@ -363,6 +363,7 @@ in
         };
 
         advisor.enabled = true;
+        browser.enabled = true;
         display.showTokenUsage = true;
         github.enabled = true;
         treeFilterMode = "all";
