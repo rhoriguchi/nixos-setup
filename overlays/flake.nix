@@ -4,6 +4,11 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs?ref=nixos-unstable";
 
+    bazecor = {
+      url = "github:NixOS/nixpkgs/pull/603418/head";
+      flake = false;
+    };
+
     bookorbit = {
       url = "github:NixOS/nixpkgs/pull/600080/head";
       flake = false;
@@ -40,6 +45,9 @@
     {
       overlays.default = nixpkgs.lib.composeManyExtensions [
         (_: prev: {
+          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=603418
+          bazecor = prev.callPackage (import "${inputs.bazecor}/pkgs/by-name/ba/bazecor/package.nix") { };
+
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=600080
           bookorbit =
             prev.callPackage (import "${inputs.bookorbit}/pkgs/by-name/bo/bookorbit/package.nix")
