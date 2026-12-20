@@ -2,6 +2,8 @@
   description = "AI agent skill and plugin sources";
 
   inputs = {
+    jail-nix.url = "sourcehut:~alexdavid/jail.nix";
+
     ponytail = {
       url = "github:DietrichGebert/ponytail?ref=v5.4.0";
       flake = false;
@@ -16,7 +18,9 @@
   outputs =
     { ... }@inputs:
     {
-      overlays.default = _: prev: {
+      overlays.default = final: prev: {
+        jail-nix = inputs.jail-nix.lib.init final;
+
         llm-agents = prev.llm-agents // {
           # TODO remove when viewer no longer hardcodes Asia/Shanghai
           open-code-review = prev.llm-agents.open-code-review.overrideAttrs (old: {

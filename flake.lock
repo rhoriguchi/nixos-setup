@@ -795,6 +795,7 @@
     },
     "local-home-manager-ai": {
       "inputs": {
+        "jail-nix": "jail-nix",
         "ponytail": "ponytail",
         "skills": "skills"
       },
@@ -1167,7 +1168,6 @@
         "git-hooks": "git-hooks",
         "home-manager": "home-manager",
         "hyprland": "hyprland",
-        "jail-nix": "jail-nix",
         "llm-agents": "llm-agents",
         "local-home-manager-ai": "local-home-manager-ai",
         "local-module-overrides": "local-module-overrides",

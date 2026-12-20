@@ -2,7 +2,6 @@
   colors,
   config,
   lib,
-  libJail,
   osConfig,
   pkgs,
   ...
@@ -27,7 +26,6 @@ let
     inherit
       config
       lib
-      libJail
       osConfig
       pkgs
       ;

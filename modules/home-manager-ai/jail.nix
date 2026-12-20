@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  libJail,
   osConfig,
   pkgs,
 }:
@@ -9,7 +8,7 @@ let
   homeDirectory = config.home.homeDirectory;
   configHome = config.xdg.configHome;
 
-  jail = libJail.init pkgs;
+  jail = pkgs.jail-nix;
 
   sharedPkgs = [
     config.programs.git.package
