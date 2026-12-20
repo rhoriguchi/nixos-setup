@@ -191,39 +191,51 @@
         ];
       };
 
-      nixosModules = {
-        default.imports = [
-          inputs.declarative-jellyfin.nixosModules.default
-          inputs.declarr.nixosModules.default
-          inputs.hyprland.nixosModules.default
-          inputs.nix-flatpak.nixosModules.nix-flatpak
-          inputs.sops-nix.nixosModules.sops
+      nixosModules =
+        let
+          libCustomModule = {
+            key = "libCustom";
+            _module.args = { inherit libCustom; };
+          };
+        in
+        {
+          default.imports = [
+            inputs.declarative-jellyfin.nixosModules.default
+            inputs.declarr.nixosModules.default
+            inputs.hyprland.nixosModules.default
+            inputs.nix-flatpak.nixosModules.nix-flatpak
+            inputs.sops-nix.nixosModules.sops
 
-          # declarr module requires the flake-parts `self'` arg but never uses it
-          { _module.args."self'" = null; }
+            # declarr module requires the flake-parts `self'` arg but never uses it
+            { _module.args."self'" = null; }
 
-          inputs.local-module-overrides.nixosModules.default
+            inputs.local-module-overrides.nixosModules.default
 
-          ./modules/default
-        ];
+            ./modules/default
+          ];
 
-        profiles = import ./modules/profiles;
-        colors = import ./modules/colors.nix;
+          profiles = import ./modules/profiles;
+          colors = import ./modules/colors.nix;
 
-        home-manager.imports = [
-          inputs.nix-index-database.homeModules.nix-index
-          inputs.nixkraken.homeManagerModules.nixkraken
-          inputs.sops-nix.homeManagerModules.sops
+          home-manager.imports = [
+            inputs.nix-index-database.homeModules.nix-index
+            inputs.nixkraken.homeManagerModules.nixkraken
+            inputs.sops-nix.homeManagerModules.sops
 
-          ./modules/home-manager
-        ];
-        home-manager-ai.imports = [ ./modules/home-manager-ai ];
-        home-manager-gnome.imports = [ ./modules/home-manager-gnome ];
-        home-manager-hyprland.imports = [
-          inputs.hyprland.homeManagerModules.default
-          ./modules/home-manager-hyprland
-        ];
-      };
+            libCustomModule
+
+            ./modules/home-manager
+          ];
+          home-manager-ai.imports = [ ./modules/home-manager-ai ];
+          home-manager-gnome.imports = [ ./modules/home-manager-gnome ];
+          home-manager-hyprland.imports = [
+            inputs.hyprland.homeManagerModules.default
+
+            libCustomModule
+
+            ./modules/home-manager-hyprland
+          ];
+        };
 
       overlays = {
         default = lib.composeManyExtensions ([
