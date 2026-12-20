@@ -244,7 +244,6 @@
           specialArgs = {
             inherit libCustom libDns libJail;
 
-            inherit (self.nixosModules) colors;
             wifis = import ./wifis.nix { inherit lib; };
 
             hostModules = self.nixosModules.default;
@@ -297,7 +296,7 @@
                       backupFileExtension = "backup";
                       overwriteBackup = true;
 
-                      extraSpecialArgs = specialArgs;
+                      extraSpecialArgs = { inherit (self.nixosModules) colors; };
 
                       users.rhoriguchi.imports = [
                         self.nixosModules.home-manager
