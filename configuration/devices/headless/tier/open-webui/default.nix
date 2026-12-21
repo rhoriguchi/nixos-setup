@@ -11,6 +11,7 @@ let
   webuiPort = 8780;
   hindsightProxyPort = 8781;
   nixosMcpPort = 8782;
+  searxngPort = 8784;
 
   hindsightApiUrl = "http://127.0.0.1:${config.systemd.services.hindsight.environment.HINDSIGHT_API_PORT}";
 
@@ -192,18 +193,43 @@ in
     secrets = {
       "services/authelia/oidc/clientSecrets/open-webui/secret" = { };
       "services/open-webui/githubToken" = { };
+      "services/searx/secretKey" = { };
+
+      "searx+services/searx/metricsPassword".key = "services/searx/metricsPassword";
+
+      "netdata+services/searx/metricsPassword" = {
+        key = "services/searx/metricsPassword";
+
+        owner = config.services.netdata.user;
+
+        restartUnits = [ config.systemd.services.netdata.name ];
+      };
     };
 
-    templates."services.open-webui.environmentFile" = {
-      content = ''
-        OAUTH_CLIENT_SECRET=${
-          config.sops.placeholder."services/authelia/oidc/clientSecrets/open-webui/secret"
-        }
+    templates = {
+      "services.open-webui.environmentFile" = {
+        content = ''
+          OAUTH_CLIENT_SECRET=${
+            config.sops.placeholder."services/authelia/oidc/clientSecrets/open-webui/secret"
+          }
 
-        TOOL_SERVER_CONNECTIONS='${lib.toJSON (lib.attrValues mcps)}'
-      '';
+          TOOL_SERVER_CONNECTIONS='${lib.toJSON (lib.attrValues mcps)}'
+        '';
 
-      restartUnits = [ config.systemd.services.open-webui.name ];
+        restartUnits = [ config.systemd.services.open-webui.name ];
+      };
+
+      "services.searx.environmentFile" = {
+        content = ''
+          SEARX_SECRET_KEY=${config.sops.placeholder."services/searx/secretKey"}
+          SEARX_METRICS_PASSWORD=${config.sops.placeholder."searx+services/searx/metricsPassword"}
+        '';
+
+        restartUnits = [
+          config.systemd.services.searx-init.name
+          config.systemd.services.searx.name
+        ];
+      };
     };
   };
 
@@ -259,7 +285,8 @@ in
         DEFAULT_USER_ROLE = "user";
 
         ENABLE_WEB_SEARCH = "True";
-        WEB_SEARCH_ENGINE = "duckduckgo";
+        WEB_SEARCH_ENGINE = "searxng";
+        SEARXNG_QUERY_URL = "http://127.0.0.1:${toString searxngPort}/search";
         BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL = "True";
 
         ENABLE_CODE_EXECUTION = "False";
@@ -278,6 +305,46 @@ in
         ANONYMIZED_TELEMETRY = "False";
 
         ENABLE_VERSION_UPDATE_CHECK = "False";
+      };
+    };
+
+    custom-netdata.extraPrometheusJobs = [
+      {
+        name = "SearXNG";
+        url = "http://127.0.0.1:${toString searxngPort}/metrics";
+        password = "\${file:${config.sops.secrets."netdata+services/searx/metricsPassword".path}}";
+      }
+    ];
+
+    searx = {
+      enable = true;
+
+      environmentFile = config.sops.templates."services.searx.environmentFile".path;
+
+      settings = {
+        general.open_metrics = "$SEARX_METRICS_PASSWORD";
+
+        server = {
+          bind_address = "127.0.0.1";
+          port = searxngPort;
+          secret_key = "$SEARX_SECRET_KEY";
+        };
+
+        search.formats = [
+          "html"
+          "json"
+        ];
+
+        engines = [
+          {
+            name = "brave";
+            disabled = false;
+          }
+          {
+            name = "bing";
+            disabled = false;
+          }
+        ];
       };
     };
 

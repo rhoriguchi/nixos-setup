@@ -90,6 +90,10 @@ in
             options = {
               name = lib.mkOption { type = lib.types.nonEmptyStr; };
               url = lib.mkOption { type = lib.types.nonEmptyStr; };
+              password = lib.mkOption {
+                type = lib.types.nullOr lib.types.nonEmptyStr;
+                default = null;
+              };
             };
           }
         );
@@ -696,7 +700,7 @@ in
           "go.d/smartctl.conf" = pkgs.writers.writeYAML "smartctl.conf" { jobs = [ { name = "local"; } ]; };
 
           "go.d/prometheus.conf" = pkgs.writers.writeYAML "prometheus.conf" {
-            jobs = map (job: job // { autodetection_retry = 30; }) (
+            jobs = map (job: lib.filterAttrs (_: value: value != null) job // { autodetection_retry = 30; }) (
               lib.optionals autheliaEnabled (
                 lib.mapAttrsToList (name: instance: {
                   name = "Authelia" + lib.optionalString (name != "main") " (${name})";
