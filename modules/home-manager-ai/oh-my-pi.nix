@@ -384,7 +384,7 @@ in
         };
 
         modelRoles = {
-          default = "anthropic/claude-sonnet-5-5";
+          default = "anthropic/claude-sonnet-5-6";
           commit = "anthropic/claude-haiku-5-5";
           advisor = "anthropic/claude-haiku-5-5";
           smol = "anthropic/claude-haiku-5-5";
