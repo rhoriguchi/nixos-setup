@@ -81,7 +81,8 @@ Check `git log --oneline -20` for examples first.
   pattern (mandatory). Profile/grouping modules that only combine existing
   configs may use a bare `config = lib.mkIf ... { ... };`.
 - `lib.mkOption`: always set a specific `type` (`lib.types.str`,
-  `lib.types.listOf lib.types.str`, ...) and a `description`.
+  `lib.types.listOf lib.types.str`, ...). Never add a `description`; only
+  add one for options used upstream (nixpkgs).
 - Use `lib.mkDefault` for sensible defaults, `lib.mkIf` for conditional
   attribute sets (avoid `optionalAttrs` and `//` chains), and `assertions`
   plus proper types to validate input.
