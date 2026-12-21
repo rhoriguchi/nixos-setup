@@ -206,6 +206,16 @@
             # declarr module requires the flake-parts `self'` arg but never uses it
             { _module.args."self'" = null; }
 
+            {
+              options.containers = lib.mkOption {
+                type = lib.types.attrsOf (
+                  lib.types.submodule {
+                    config.config.imports = [ self.nixosModules.default ];
+                  }
+                );
+              };
+            }
+
             inputs.local-module-overrides.nixosModules.default
 
             ./modules/default
@@ -254,8 +264,6 @@
             inherit libCustom libDns;
 
             wifis = import ./wifis.nix { inherit lib; };
-
-            hostModules = self.nixosModules.default;
           };
 
           commonModule = {

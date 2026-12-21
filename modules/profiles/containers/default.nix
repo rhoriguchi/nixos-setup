@@ -6,7 +6,6 @@
 }:
 {
   imports = [
-    ./modules.nix
     ./networking.nix
     ./sops.nix
   ];
