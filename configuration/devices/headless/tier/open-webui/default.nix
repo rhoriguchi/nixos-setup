@@ -11,7 +11,9 @@ let
   webuiPort = 8780;
   hindsightProxyPort = 8781;
   nixosMcpPort = 8782;
+  webLoaderPort = 8783;
   searxngPort = 8784;
+  flaresolverrPort = 8785;
 
   hindsightApiUrl = "http://127.0.0.1:${config.systemd.services.hindsight.environment.HINDSIGHT_API_PORT}";
 
@@ -176,6 +178,38 @@ let
           }
         )
       );
+
+  webLoaderScript =
+    pkgs.writers.writePython3 "open-webui-web-loader"
+      {
+        libraries = [ pkgs.python3Packages.trafilatura ];
+
+        flakeIgnore = [ "E501" ];
+      }
+      (
+        lib.readFile (
+          pkgs.replaceVars ./web-loader/script.py {
+            listenPort = toString webLoaderPort;
+            flaresolverrUrl = "http://127.0.0.1:${toString flaresolverrPort}/v1";
+          }
+        )
+      );
+
+  setupScript =
+    pkgs.writers.writePython3 "open-webui-setup"
+      {
+        flakeIgnore = [ "E501" ];
+      }
+      (
+        lib.readFile (
+          pkgs.replaceVars ./setup.py {
+            databasePath = "${config.services.open-webui.stateDir}/data/webui.db";
+            modelId = chatModel;
+
+            systemPrompt = lib.toJSON (lib.removeSuffix "\n" (lib.readFile ./system-prompt.md));
+          }
+        )
+      );
 in
 {
   assertions = [
@@ -287,6 +321,8 @@ in
         ENABLE_WEB_SEARCH = "True";
         WEB_SEARCH_ENGINE = "searxng";
         SEARXNG_QUERY_URL = "http://127.0.0.1:${toString searxngPort}/search";
+        WEB_LOADER_ENGINE = "external";
+        EXTERNAL_WEB_LOADER_URL = "http://127.0.0.1:${toString webLoaderPort}/";
         BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL = "True";
 
         ENABLE_CODE_EXECUTION = "False";
@@ -315,6 +351,8 @@ in
         password = "\${file:${config.sops.secrets."netdata+services/searx/metricsPassword".path}}";
       }
     ];
+
+    flaresolverr.instances.open-webui.port = flaresolverrPort;
 
     searx = {
       enable = true;
@@ -429,6 +467,27 @@ in
       };
     };
 
+    open-webui-web-loader = {
+      wantedBy = [ "multi-user.target" ];
+
+      wants = [
+        "${config.virtualisation.oci-containers.containers.flaresolverr-open-webui.serviceName}.service"
+      ];
+      after = [
+        "${config.virtualisation.oci-containers.containers.flaresolverr-open-webui.serviceName}.service"
+      ];
+
+      script = "${webLoaderScript}";
+
+      serviceConfig = {
+        DynamicUser = true;
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+      };
+    };
+
     open-webui-hindsight-sync = {
       after = [ config.systemd.services.hindsight.name ];
 
@@ -440,6 +499,24 @@ in
         Type = "oneshot";
 
         StateDirectory = "open-webui-hindsight-sync";
+
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "full";
+        ProtectHome = true;
+      };
+    };
+
+    open-webui-setup = {
+      wants = [ config.systemd.services.open-webui.name ];
+      after = [ config.systemd.services.open-webui.name ];
+
+      script = "${setupScript}";
+
+      startAt = "*:0/5";
+
+      serviceConfig = {
+        Type = "oneshot";
 
         NoNewPrivileges = true;
         PrivateTmp = true;

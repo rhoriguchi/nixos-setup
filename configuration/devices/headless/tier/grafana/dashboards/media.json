@@ -1044,7 +1044,7 @@
             "uid": "PBFA97CFB590B2093"
           },
           "editorMode": "code",
-          "expr": "sum by (result) (netdata_prometheus_FlareSolverr_flaresolverr_request_total_request_persec_average)",
+          "expr": "sum by (result) ({__name__=~\"netdata_prometheus_FlareSolverr.*_flaresolverr_request_total_request_persec_average\"})",
           "legendFormat": "{{result}}",
           "refId": "A",
           "range": true,

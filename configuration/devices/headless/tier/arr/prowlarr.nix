@@ -118,7 +118,7 @@ in
         implementation = "FlareSolverr";
         tags = [ "flaresolverr" ];
 
-        fields.host = "http://127.0.0.1:${toString config.services.flaresolverr.port}";
+        fields.host = "http://127.0.0.1:${toString config.services.flaresolverr.instances.prowlarr.port}";
       };
 
       indexer = {
@@ -160,9 +160,13 @@ in
       };
     };
 
-    flaresolverr = {
-      enable = true;
-      prometheusExporter.enable = true;
+    flaresolverr.instances.prowlarr = {
+      port = 8191;
+
+      prometheusExporter = {
+        enable = true;
+        port = 8192;
+      };
     };
 
     infomaniak = {
@@ -207,7 +211,7 @@ in
     let
       requiredUnits = [
         config.systemd.services.prowlarr.name
-        "${config.virtualisation.oci-containers.containers.flaresolverr.serviceName}.service"
+        "${config.virtualisation.oci-containers.containers.flaresolverr-prowlarr.serviceName}.service"
       ]
       ++ map (app: config.systemd.services."container@${containerName app}".name) apps;
     in

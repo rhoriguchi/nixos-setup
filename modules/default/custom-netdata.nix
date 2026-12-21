@@ -727,10 +727,17 @@ in
                 name = "Deluge";
                 url = "http://127.0.0.1:${toString config.services.prometheus.exporters.deluge.port}/metrics";
               }
-              ++ lib.optional config.services.flaresolverr.prometheusExporter.enable {
-                name = "FlareSolverr";
-                url = "http://127.0.0.1:${toString config.services.flaresolverr.prometheusExporter.port}/metrics";
-              }
+              ++
+                lib.mapAttrsToList
+                  (name: instance: {
+                    name = "FlareSolverr (${name})";
+                    url = "http://127.0.0.1:${toString instance.prometheusExporter.port}/metrics";
+                  })
+                  (
+                    lib.filterAttrs (
+                      _: instance: instance.prometheusExporter.enable
+                    ) config.services.flaresolverr.instances
+                  )
               ++ lib.optional config.services.prometheus.exporters.frr.enable {
                 name = "FRRouting";
                 url = "http://127.0.0.1:${toString config.services.prometheus.exporters.frr.port}/metrics";
