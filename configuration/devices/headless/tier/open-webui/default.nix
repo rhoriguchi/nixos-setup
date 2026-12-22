@@ -386,7 +386,7 @@ in
         TASK_MODEL = taskModel;
         ENABLE_TITLE_GENERATION = "True";
         ENABLE_TAGS_GENERATION = "True";
-        ENABLE_FOLLOW_UP_GENERATION = "False";
+        ENABLE_FOLLOW_UP_GENERATION = "True";
         ENABLE_AUTOCOMPLETE_GENERATION = "False";
 
         SCARF_NO_ANALYTICS = "True";
