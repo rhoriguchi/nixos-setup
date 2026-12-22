@@ -195,6 +195,8 @@ let
         )
       );
 
+  pyodideLock = lib.importJSON "${config.services.open-webui.package.frontend}/share/open-webui/pyodide/pyodide-lock.json";
+
   setupScript =
     pkgs.writers.writePython3 "open-webui-setup"
       {
@@ -206,7 +208,21 @@ let
             databasePath = "${config.services.open-webui.stateDir}/data/webui.db";
             modelId = chatModel;
 
-            systemPrompt = lib.toJSON (lib.removeSuffix "\n" (lib.readFile ./system-prompt.md));
+            systemPrompt = lib.toJSON (
+              lib.removeSuffix "\n" (
+                lib.readFile (
+                  pkgs.replaceVars ./system-prompt.md {
+                    pythonVersion = lib.versions.majorMinor pyodideLock.info.python;
+                    pythonPackages = lib.pipe pyodideLock.packages [
+                      lib.attrValues
+                      (lib.filter (package: package.package_type == "package" && !(lib.hasSuffix "-tests" package.name)))
+                      (lib.sortOn (package: lib.toLower package.name))
+                      (lib.concatMapStringsSep "\n" (package: "- ${package.name} ${package.version}"))
+                    ];
+                  }
+                )
+              )
+            );
           }
         )
       );
@@ -282,7 +298,10 @@ in
         DEFAULT_MODELS = chatModel;
 
         DEFAULT_MODEL_METADATA = lib.toJSON {
-          defaultFeatureIds = [ "web_search" ];
+          defaultFeatureIds = [
+            "code_interpreter"
+            "web_search"
+          ];
 
           toolIds = lib.pipe defaultSelectedMcps [
             (map (name: mcps.${name}.info.id))
@@ -325,8 +344,10 @@ in
         EXTERNAL_WEB_LOADER_URL = "http://127.0.0.1:${toString webLoaderPort}/";
         BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL = "True";
 
+        ENABLE_CODE_INTERPRETER = "True";
+        CODE_INTERPRETER_ENGINE = "pyodide";
+
         ENABLE_CODE_EXECUTION = "False";
-        ENABLE_CODE_INTERPRETER = "False";
         ENABLE_IMAGE_GENERATION = "False";
         ENABLE_COMMUNITY_SHARING = "True";
 
