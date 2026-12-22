@@ -70,6 +70,32 @@ let
     "nixos"
   ];
 
+  disabledBuiltinTools =
+    let
+      enabledCategories = [
+        "code_interpreter"
+        "files"
+        "subagents"
+        "time"
+        "web_search"
+      ];
+
+      source = lib.readFile "${config.services.open-webui.package.src}/backend/open_webui/utils/tools.py";
+
+      categories = lib.pipe source [
+        (lib.splitString "is_builtin_tool_enabled('")
+        lib.tail
+        (map (part: lib.head (lib.splitString "'" part)))
+        lib.unique
+      ];
+    in
+    assert lib.assertMsg (lib.all (category: lib.elem category categories) enabledCategories)
+      "Failed to extract the Open WebUI builtin tool categories, review ${config.services.open-webui.package.src}";
+    lib.pipe categories [
+      (lib.filter (category: !(lib.elem category enabledCategories)))
+      (categories: lib.genAttrs categories (_: false))
+    ];
+
   mcps = {
     memories = {
       type = "mcp";
@@ -307,6 +333,8 @@ in
             (map (name: mcps.${name}.info.id))
             (map (id: "server:mcp:${id}"))
           ];
+
+          builtinTools = disabledBuiltinTools;
         };
 
         ENABLE_PERSISTENT_CONFIG = "False";
@@ -348,6 +376,10 @@ in
         CODE_INTERPRETER_ENGINE = "pyodide";
 
         ENABLE_CODE_EXECUTION = "False";
+        ENABLE_MEMORIES = "False";
+        ENABLE_NOTES = "False";
+        ENABLE_CALENDAR = "False";
+        ENABLE_AUTOMATIONS = "False";
         ENABLE_IMAGE_GENERATION = "False";
         ENABLE_COMMUNITY_SHARING = "True";
 
