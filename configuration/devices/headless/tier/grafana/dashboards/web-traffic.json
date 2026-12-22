@@ -834,23 +834,7 @@
             ]
           }
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Requests"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "gradient"
-                }
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 9,
@@ -869,7 +853,13 @@
           ],
           "show": false
         },
-        "showHeader": true
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "Requests"
+          }
+        ]
       },
       "pluginVersion": "12.4.2",
       "targets": [
@@ -905,11 +895,11 @@
             },
             "indexByName": {
               "location": 0,
-              "Value": 1
+              "Value #A": 1
             },
             "renameByName": {
               "location": "Location",
-              "Value": "Requests"
+              "Value #A": "Requests"
             }
           }
         },
@@ -957,23 +947,7 @@
             ]
           }
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Requests"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "gradient"
-                }
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 9,
@@ -992,7 +966,13 @@
           ],
           "show": false
         },
-        "showHeader": true
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "Requests"
+          }
+        ]
       },
       "pluginVersion": "12.4.2",
       "targets": [
@@ -1029,12 +1009,12 @@
             "indexByName": {
               "geoip_country_name": 0,
               "geoip_city_name": 1,
-              "Value": 2
+              "Value #A": 2
             },
             "renameByName": {
               "geoip_country_name": "Country",
               "geoip_city_name": "City",
-              "Value": "Requests"
+              "Value #A": "Requests"
             }
           }
         },
@@ -1082,23 +1062,7 @@
             ]
           }
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Requests"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "gradient"
-                }
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 9,
@@ -1153,11 +1117,11 @@
             },
             "indexByName": {
               "status": 0,
-              "Value": 1
+              "Value #A": 1
             },
             "renameByName": {
               "status": "Status",
-              "Value": "Requests"
+              "Value #A": "Requests"
             }
           }
         },
@@ -1167,8 +1131,8 @@
             "fields": {},
             "sort": [
               {
-                "field": "Requests",
-                "desc": true
+                "field": "Status",
+                "desc": false
               }
             ]
           }
@@ -1205,23 +1169,7 @@
             ]
           }
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Requests"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "gradient"
-                }
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 9,
@@ -1240,7 +1188,13 @@
           ],
           "show": false
         },
-        "showHeader": true
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "Requests"
+          }
+        ]
       },
       "pluginVersion": "12.4.2",
       "targets": [
@@ -1277,12 +1231,12 @@
             "indexByName": {
               "status": 0,
               "uri": 1,
-              "Value": 2
+              "Value #A": 2
             },
             "renameByName": {
               "status": "Status",
               "uri": "URI",
-              "Value": "Requests"
+              "Value #A": "Requests"
             }
           }
         },
@@ -1330,23 +1284,7 @@
             ]
           }
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Requests"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "gradient"
-                }
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 9,
@@ -1401,11 +1339,11 @@
             },
             "indexByName": {
               "method": 0,
-              "Value": 1
+              "Value #A": 1
             },
             "renameByName": {
               "method": "Method",
-              "Value": "Requests"
+              "Value #A": "Requests"
             }
           }
         },
@@ -1415,8 +1353,8 @@
             "fields": {},
             "sort": [
               {
-                "field": "Requests",
-                "desc": true
+                "field": "Method",
+                "desc": false
               }
             ]
           }
