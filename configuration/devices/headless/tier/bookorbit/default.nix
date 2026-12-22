@@ -73,6 +73,7 @@ let
       fileRenameEnabled = true;
       fileWriteEnabled = true;
       fileWriteKindleEnabled = true;
+      fileWriteAudioMaxFileSizeMb = 2 * 1024;
     }
   ];
 

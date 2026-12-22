@@ -204,6 +204,7 @@ class BookOrbitClient:
                     "fileRenameEnabled",
                     "fileWriteEnabled",
                     "fileWriteKindleEnabled",
+                    "fileWriteAudioMaxFileSizeMb",
                     "regexMetadata",
                     "metadataPrecedence",
                 )
