@@ -3,6 +3,8 @@ let
   llmModel = "gemma4:12b";
 in
 {
+  imports = [ ./ai-harness ];
+
   assertions = [
     {
       assertion = lib.elem llmModel config.services.ollama.loadModels;

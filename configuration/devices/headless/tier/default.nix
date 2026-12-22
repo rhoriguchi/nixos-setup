@@ -13,7 +13,7 @@
     ./couchdb.nix
     ./fancontrol.nix
     ./grafana
-    ./hindsight.nix
+    ./hindsight
     ./home-assistant
     ./jellyfin.nix
     ./loki.nix
