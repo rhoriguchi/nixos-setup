@@ -416,6 +416,23 @@
         "type": "github"
       }
     },
+    "home-assistant-custom-lovelace-modules.easy-floorplan": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798060781,
+        "narHash": "sha256-DJ/SE2rfFTuEIzUYgBozP2a8M8qa2gD+IJmULkeamQM=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "556fcf6d2122dc126023ce5ae03eae6674f4bdd5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/606643/head",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "home-assistant-custom-lovelace-modules.mini-graph-card": {
       "flake": false,
       "locked": {
@@ -845,6 +862,7 @@
         "bazecor": "bazecor",
         "bookorbit": "bookorbit",
         "gamedig": "gamedig",
+        "home-assistant-custom-lovelace-modules.easy-floorplan": "home-assistant-custom-lovelace-modules.easy-floorplan",
         "home-assistant-custom-lovelace-modules.mini-graph-card": "home-assistant-custom-lovelace-modules.mini-graph-card",
         "netdata": "netdata",
         "nixpkgs": [

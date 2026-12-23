@@ -19,6 +19,11 @@
       flake = false;
     };
 
+    "home-assistant-custom-lovelace-modules.easy-floorplan" = {
+      url = "github:NixOS/nixpkgs/pull/606643/head";
+      flake = false;
+    };
+
     "home-assistant-custom-lovelace-modules.mini-graph-card" = {
       url = "github:NixOS/nixpkgs/pull/606634/head";
       flake = false;
@@ -79,8 +84,15 @@
             prev.callPackage (import "${inputs.gamedig}/pkgs/by-name/ga/gamedig/package.nix") { }
           );
 
-          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=606634
           home-assistant-custom-lovelace-modules = prev.home-assistant-custom-lovelace-modules // {
+            # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=606643
+            easy-floorplan = preferNewer prev.home-assistant-custom-lovelace-modules "easy-floorplan" (
+              prev.callPackage (import "${
+                inputs."home-assistant-custom-lovelace-modules.easy-floorplan"
+              }/pkgs/servers/home-assistant/custom-lovelace-modules/easy-floorplan/package.nix") { }
+            );
+
+            # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=606634
             mini-graph-card = preferNewer prev.home-assistant-custom-lovelace-modules "mini-graph-card" (
               prev.callPackage (import "${
                 inputs."home-assistant-custom-lovelace-modules.mini-graph-card"
