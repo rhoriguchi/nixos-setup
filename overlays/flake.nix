@@ -42,35 +42,52 @@
 
   outputs =
     { nixpkgs, ... }@inputs:
+    let
+      preferNewer =
+        prev: name: override:
+        if prev ? ${name} && nixpkgs.lib.versionAtLeast prev.${name}.version override.version then
+          throw "${name} ${prev.${name}.version} in nixpkgs is at least ${override.version}; remove this override"
+        else
+          override;
+    in
     {
       overlays.default = nixpkgs.lib.composeManyExtensions [
         (_: prev: {
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=603418
-          bazecor = prev.callPackage (import "${inputs.bazecor}/pkgs/by-name/ba/bazecor/package.nix") { };
+          bazecor = preferNewer prev "bazecor" (
+            prev.callPackage (import "${inputs.bazecor}/pkgs/by-name/ba/bazecor/package.nix") { }
+          );
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=600080
-          bookorbit =
-            prev.callPackage (import "${inputs.bookorbit}/pkgs/by-name/bo/bookorbit/package.nix")
-              { };
+          bookorbit = preferNewer prev "bookorbit" (
+            prev.callPackage (import "${inputs.bookorbit}/pkgs/by-name/bo/bookorbit/package.nix") { }
+          );
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=467867
-          gamedig = prev.callPackage (import "${inputs.gamedig}/pkgs/by-name/ga/gamedig/package.nix") { };
+          gamedig = preferNewer prev "gamedig" (
+            prev.callPackage (import "${inputs.gamedig}/pkgs/by-name/ga/gamedig/package.nix") { }
+          );
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=590575
-          netdata = prev.callPackage (import "${inputs.netdata}/pkgs/tools/system/netdata") { };
+          netdata = preferNewer prev "netdata" (
+            prev.callPackage (import "${inputs.netdata}/pkgs/tools/system/netdata") { }
+          );
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=595163
-          ollama-exporter =
+          ollama-exporter = preferNewer prev "ollama-exporter" (
             prev.callPackage (import "${inputs.ollama-exporter}/pkgs/by-name/ol/ollama-exporter/package.nix")
-              { };
+              { }
+          );
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=591404
-          superfile =
-            prev.callPackage (import "${inputs.superfile}/pkgs/by-name/su/superfile/package.nix")
-              { };
+          superfile = preferNewer prev "superfile" (
+            prev.callPackage (import "${inputs.superfile}/pkgs/by-name/su/superfile/package.nix") { }
+          );
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=601112
-          tautulli = prev.callPackage (import "${inputs.tautulli}/pkgs/by-name/ta/tautulli/package.nix") { };
+          tautulli = preferNewer prev "tautulli" (
+            prev.callPackage (import "${inputs.tautulli}/pkgs/by-name/ta/tautulli/package.nix") { }
+          );
         })
 
         # TODO remove when resolved
