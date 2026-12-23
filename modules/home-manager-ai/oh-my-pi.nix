@@ -48,6 +48,7 @@ let
       ]
       ++ [
         (agentJail.combinators.try-readwrite "${homeDirectory}/.omp")
+        (agentJail.combinators.tmpfs "${homeDirectory}/.omp/run/daemon")
 
         (agentJail.combinators.add-runtime ''
           case "$(realpath "$PWD")" in
