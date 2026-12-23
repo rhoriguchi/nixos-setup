@@ -211,14 +211,24 @@ class BookOrbitClient:
             },
         )
 
-    def disable_provider_series_metadata(self):
-        # Providers disagree with the folder layout (other series names, their
-        # own numbering, expected volume counts); series comes from the path only
+    def restrict_provider_metadata(self):
         path = "/metadata-preferences/global"
 
         preferences = self._get(path)
+
+        # Providers disagree with the folder layout (other series names, their
+        # own numbering, expected volume counts); series comes from the path only
         for field in ("seriesName", "seriesIndex"):
             preferences["fields"][field]["enabled"] = False
+
+        # Open Library lists the values of every edition and BookOrbit takes the
+        # first, often a translation's
+        for field in ("language", "publisher"):
+            preferences["fields"][field]["providers"] = [
+                provider
+                for provider in preferences["fields"][field]["providers"]
+                if provider != "openLibrary"
+            ]
 
         self._request("PUT", path, json=preferences)
 
@@ -437,7 +447,7 @@ def main():
         sys.exit("bookorbit-setup: could not authenticate as bootstrap admin")
 
     client.apply_oidc_provider(OIDC_PROVIDER)
-    client.disable_provider_series_metadata()
+    client.restrict_provider_metadata()
 
     for library in LIBRARIES:
         client.ensure_library(library)
