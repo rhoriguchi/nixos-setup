@@ -869,6 +869,7 @@
           "nixpkgs"
         ],
         "ollama-exporter": "ollama-exporter",
+        "radarr": "radarr",
         "superfile": "superfile",
         "tautulli": "tautulli"
       },
@@ -1190,6 +1191,23 @@
       "original": {
         "owner": "cachix",
         "repo": "git-hooks.nix",
+        "type": "github"
+      }
+    },
+    "radarr": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798062354,
+        "narHash": "sha256-NXrKXbbr4ra3oQf5sWDpE/8m/+oNpWvtEOkx2VWv1kg=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "b10fee46aaa4ef673ae56ef56ec7a606d2f92e56",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/606659/head",
+        "repo": "nixpkgs",
         "type": "github"
       }
     },

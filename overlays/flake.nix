@@ -39,6 +39,11 @@
       flake = false;
     };
 
+    radarr = {
+      url = "github:NixOS/nixpkgs/pull/606659/head";
+      flake = false;
+    };
+
     superfile = {
       url = "github:NixOS/nixpkgs/pull/591404/head";
       flake = false;
@@ -109,6 +114,23 @@
           ollama-exporter = preferNewer prev "ollama-exporter" (
             prev.callPackage (import "${inputs.ollama-exporter}/pkgs/by-name/ol/ollama-exporter/package.nix")
               { }
+          );
+
+          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=606659
+          radarr = preferNewer prev "radarr" (
+            prev.callPackage (import "${inputs.radarr}/pkgs/by-name/ra/radarr/package.nix") {
+              # nixos-unstable still ships .NET SDK 10.0.404
+              applyPatches =
+                args:
+                prev.applyPatches (
+                  args
+                  // {
+                    postPatch = args.postPatch + ''
+                      substituteInPlace global.json --replace-fail '10.0.405' '10.0.404'
+                    '';
+                  }
+                );
+            }
           );
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=591404
