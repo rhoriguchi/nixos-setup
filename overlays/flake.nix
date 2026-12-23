@@ -39,6 +39,11 @@
       flake = false;
     };
 
+    prowlarr = {
+      url = "github:NixOS/nixpkgs/pull/605247/head";
+      flake = false;
+    };
+
     radarr = {
       url = "github:NixOS/nixpkgs/pull/606659/head";
       flake = false;
@@ -70,6 +75,18 @@
           throw "${name} ${prev.${name}.version} in nixpkgs is at least ${override.version}; remove this override"
         else
           override;
+
+      # nixos-unstable still ships .NET SDK 10.0.404
+      applyPatchesOlderDotnet =
+        prev: args:
+        prev.applyPatches (
+          args
+          // {
+            postPatch = args.postPatch + ''
+              substituteInPlace global.json --replace-fail '10.0.405' '10.0.404'
+            '';
+          }
+        );
     in
     {
       overlays.default = nixpkgs.lib.composeManyExtensions [
@@ -116,20 +133,17 @@
               { }
           );
 
+          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=605247
+          prowlarr = preferNewer prev "prowlarr" (
+            prev.callPackage (import "${inputs.prowlarr}/pkgs/by-name/pr/prowlarr/package.nix") {
+              applyPatches = applyPatchesOlderDotnet prev;
+            }
+          );
+
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=606659
           radarr = preferNewer prev "radarr" (
             prev.callPackage (import "${inputs.radarr}/pkgs/by-name/ra/radarr/package.nix") {
-              # nixos-unstable still ships .NET SDK 10.0.404
-              applyPatches =
-                args:
-                prev.applyPatches (
-                  args
-                  // {
-                    postPatch = args.postPatch + ''
-                      substituteInPlace global.json --replace-fail '10.0.405' '10.0.404'
-                    '';
-                  }
-                );
+              applyPatches = applyPatchesOlderDotnet prev;
             }
           );
 
