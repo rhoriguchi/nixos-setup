@@ -19,6 +19,11 @@
       flake = false;
     };
 
+    "home-assistant-custom-lovelace-modules.mini-graph-card" = {
+      url = "github:NixOS/nixpkgs/pull/606634/head";
+      flake = false;
+    };
+
     netdata = {
       url = "github:NixOS/nixpkgs/pull/590575/head";
       flake = false;
@@ -45,7 +50,13 @@
     let
       preferNewer =
         prev: name: override:
-        if prev ? ${name} && nixpkgs.lib.versionAtLeast prev.${name}.version override.version then
+        if
+          prev ? ${name}
+          # Nix only sorts "pre" before a release, "-dev" would count as newer
+          && nixpkgs.lib.versionAtLeast (nixpkgs.lib.replaceStrings [ "-dev" ] [ "pre" ]
+            prev.${name}.version
+          ) override.version
+        then
           throw "${name} ${prev.${name}.version} in nixpkgs is at least ${override.version}; remove this override"
         else
           override;
@@ -67,6 +78,15 @@
           gamedig = preferNewer prev "gamedig" (
             prev.callPackage (import "${inputs.gamedig}/pkgs/by-name/ga/gamedig/package.nix") { }
           );
+
+          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=606634
+          home-assistant-custom-lovelace-modules = prev.home-assistant-custom-lovelace-modules // {
+            mini-graph-card = preferNewer prev.home-assistant-custom-lovelace-modules "mini-graph-card" (
+              prev.callPackage (import "${
+                inputs."home-assistant-custom-lovelace-modules.mini-graph-card"
+              }/pkgs/servers/home-assistant/custom-lovelace-modules/mini-graph-card/package.nix") { }
+            );
+          };
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=590575
           netdata = preferNewer prev "netdata" (

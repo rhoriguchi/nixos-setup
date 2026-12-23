@@ -416,6 +416,23 @@
         "type": "github"
       }
     },
+    "home-assistant-custom-lovelace-modules.mini-graph-card": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798059239,
+        "narHash": "sha256-g9BpPc4tY9EsGgHUdZvJEIWqive3rjga+nQAbRitwxw=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "52d0530c5bfa37c73b55a9c7f47c4bb44322830c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/606634/head",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -828,6 +845,7 @@
         "bazecor": "bazecor",
         "bookorbit": "bookorbit",
         "gamedig": "gamedig",
+        "home-assistant-custom-lovelace-modules.mini-graph-card": "home-assistant-custom-lovelace-modules.mini-graph-card",
         "netdata": "netdata",
         "nixpkgs": [
           "nixpkgs"
