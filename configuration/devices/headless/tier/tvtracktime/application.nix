@@ -10,7 +10,7 @@ let
   rootBindmountDir = "/mnt/bindmount/tvtracktime";
   seaweedfsBindmountDir = "${rootBindmountDir}/seaweedfs";
 
-  version = "1.3.14";
+  version = "1.3.15";
 in
 {
   sops = {
