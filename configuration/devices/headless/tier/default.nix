@@ -29,6 +29,7 @@
     ./rustdesk.nix
     ./tempo.nix
     ./tvtracktime
+    ./tvtracktime-export
     ./webdav.nix
 
     ./hardware-configuration.nix
