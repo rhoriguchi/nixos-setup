@@ -11,6 +11,21 @@
   programs.hyprlock = {
     enable = true;
 
+    package = pkgs.hyprlock.overrideAttrs (oldAttrs: {
+      postPatch = (oldAttrs.postPatch or "") + ''
+        substituteInPlace src/core/hyprlock.cpp \
+          --replace-fail 'SYM == XKB_KEY_u || SYM == XKB_KEY_BackSpace || SYM == XKB_KEY_a' '${
+            lib.concatStringsSep " || " [
+              "SYM == XKB_KEY_BackSpace"
+              "SYM == XKB_KEY_c"
+              "SYM == XKB_KEY_C"
+              "SYM == XKB_KEY_u"
+              "SYM == XKB_KEY_U"
+            ]
+          }'
+      '';
+    });
+
     settings = {
       background = {
         path = "${pkgs.wallpaper}/share/icons/hicolor/3840x2160/apps/wallpaper.jpg";
