@@ -17,6 +17,7 @@
     ./home-assistant
     ./jellyfin.nix
     ./loki.nix
+    ./mal-export
     ./mealie
     ./netdata.nix
     ./nix-cache.nix
