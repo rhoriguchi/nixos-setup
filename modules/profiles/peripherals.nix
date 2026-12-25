@@ -3,6 +3,8 @@
     logitech.wireless.enable = true;
 
     openrazer.enable = true;
+
+    steam-hardware.enable = true;
   };
 
   programs = {
