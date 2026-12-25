@@ -143,11 +143,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1792117944,
-        "narHash": "sha256-XP8G7WtuId8wZniQ1QUJayUswZLScdDybA2Jh7aUJR0=",
+        "lastModified": 1798239129,
+        "narHash": "sha256-ZcFqrPt0zMqI2+QJn6I5XrvMFaz5i5GFLBOjvKEumjM=",
         "owner": "rhoriguchi",
         "repo": "declarr",
-        "rev": "cfd4bb185a4129d65c0db750e04ed42bbee24460",
+        "rev": "b4792ddd88a93c0e6754153b273a13d6d696ac34",
         "type": "github"
       },
       "original": {
