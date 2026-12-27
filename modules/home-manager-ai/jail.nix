@@ -289,6 +289,7 @@ in
     {
       package,
       name ? package.meta.mainProgram,
+      unwrappedPackage ? package,
       extraPkgs ? [ ],
       extraPermissions ? [ ],
     }:
@@ -348,7 +349,7 @@ in
       paths = [ jailed ];
 
       postBuild = ''
-        ln -s ${package}/bin/${name} $out/bin/${name}-unwrapped
+        ln -s ${unwrappedPackage}/bin/${name} $out/bin/${name}-unwrapped
         ln -s ${pkgs.runtimeShell} $out/bin/bwrap:${name}
 
         rm "$out/bin/${name}"

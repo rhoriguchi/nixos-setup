@@ -31,8 +31,14 @@ let
       ;
   };
 
+  # Only the sloppy and magic edit modes reject calls spanning repositories.
+  ompUnwrapped = pkgs.writeShellScriptBin "omp" ''
+    PI_EDIT_VARIANT=hashline exec ${pkgs.llm-agents.omp}/bin/omp "$@"
+  '';
+
   ompSandboxed = agentJail.mkJailedAgent {
     package = pkgs.llm-agents.omp;
+    unwrappedPackage = ompUnwrapped;
 
     extraPkgs = lspPkgs ++ lib.optional config.programs.tmux.enable config.programs.tmux.package;
 
@@ -173,7 +179,7 @@ in
 
           const quote = (value: string) => "'" + value.replaceAll("'", "'\\'''") + "'";
 
-          const omp = "${pkgs.llm-agents.omp}/bin/omp";
+          const omp = "${ompUnwrapped}/bin/omp";
           const tmux = "${config.programs.tmux.package}/bin/tmux";
 
           export default function (pi: ExtensionAPI) {
@@ -259,7 +265,7 @@ in
 
           const quote = (value: string) => "'" + value.replaceAll("'", "'\\'''") + "'";
 
-          const omp = "${pkgs.llm-agents.omp}/bin/omp";
+          const omp = "${ompUnwrapped}/bin/omp";
           const tmux = "${config.programs.tmux.package}/bin/tmux";
 
           export default function (pi: ExtensionAPI) {
