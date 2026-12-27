@@ -3,6 +3,7 @@ import re
 MIN_SECTION_CHARS = 100
 MIN_SUBSECTION_CHARS = 20
 STRUCTURE_END_HEADINGS = ("guidelines", "series scope")
+LEAKED_IDS = re.compile(r"^(memory|mental_model|observation)_ids: *\[", re.MULTILINE)
 
 
 def split_sections(markdown, level):
@@ -44,16 +45,22 @@ def find_section(sections, heading):
 
 
 def structure_problems(source_query, candidate_content):
-    """What is structurally wrong with the draft compared to the `##` structure the query asks for; empty when the query has no such structure"""
+    """What is structurally wrong with the draft: leaked ID lists, and differences from the `##` structure the query asks for, if it has one"""
+    problems = []
+    if LEAKED_IDS.search(candidate_content):
+        problems.append(
+            "The document contains ID lists such as 'observation_ids: [...]'; "
+            "IDs belong only in the tool call fields, never in the text"
+        )
+
     if not split_sections(source_query, 2):
-        return []
+        return problems
 
     required = required_headings(source_query)
     sections = {
         heading.strip().lower(): body
         for heading, body in split_sections(candidate_content, 2)
     }
-    problems = []
 
     missing = [
         heading for heading in required if find_section(sections, heading) is None
