@@ -25,7 +25,7 @@
     };
 
     "home-assistant-custom-lovelace-modules.mini-graph-card" = {
-      url = "github:NixOS/nixpkgs/pull/606634/head";
+      url = "github:NixOS/nixpkgs/pull/607853/head";
       flake = false;
     };
 
@@ -114,7 +114,7 @@
               }/pkgs/servers/home-assistant/custom-lovelace-modules/easy-floorplan/package.nix") { }
             );
 
-            # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=606634
+            # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=607853
             mini-graph-card = preferNewer prev.home-assistant-custom-lovelace-modules "mini-graph-card" (
               prev.callPackage (import "${
                 inputs."home-assistant-custom-lovelace-modules.mini-graph-card"

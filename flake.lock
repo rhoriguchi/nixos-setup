@@ -436,16 +436,16 @@
     "home-assistant-custom-lovelace-modules.mini-graph-card": {
       "flake": false,
       "locked": {
-        "lastModified": 1798059239,
-        "narHash": "sha256-g9BpPc4tY9EsGgHUdZvJEIWqive3rjga+nQAbRitwxw=",
+        "lastModified": 1798336881,
+        "narHash": "sha256-IzyTfaQJI7p5Sdu2wTtJ9LVKyF+hGgZMSHzTIq8BVfs=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "52d0530c5bfa37c73b55a9c7f47c4bb44322830c",
+        "rev": "39e4f18d8f3c295211e1465e008203f0ef12313a",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "pull/606634/head",
+        "ref": "pull/607853/head",
         "repo": "nixpkgs",
         "type": "github"
       }
