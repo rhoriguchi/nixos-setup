@@ -48,6 +48,7 @@ in
         map $ssl_preread_server_name $upstream {
           # indicates that source values can be hostnames with a prefix or suffix mask:
           hostnames;
+          default "";
 
           ${lib.pipe cfg.upstreams [
             (lib.mapAttrsToList (

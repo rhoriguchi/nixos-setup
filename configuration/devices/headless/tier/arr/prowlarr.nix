@@ -198,6 +198,8 @@ in
             proxy_buffering off;
 
             proxy_set_header Host $host;
+            proxy_set_header X-Real-IP "";
+            proxy_set_header X-Forwarded-For "";
             proxy_set_header X-Forwarded-Proto $scheme;
             proxy_set_header X-Forwarded-Host $host;
             proxy_set_header X-Forwarded-Server $host;
