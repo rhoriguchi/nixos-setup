@@ -9,11 +9,6 @@
       flake = false;
     };
 
-    deluge = {
-      url = "github:NixOS/nixpkgs/pull/607276/head";
-      flake = false;
-    };
-
     gamedig = {
       url = "github:NixOS/nixpkgs/pull/467867/head";
       flake = false;
@@ -21,11 +16,6 @@
 
     headplane = {
       url = "github:NixOS/nixpkgs/pull/607863/head";
-      flake = false;
-    };
-
-    "home-assistant-custom-lovelace-modules.mini-graph-card" = {
-      url = "github:NixOS/nixpkgs/pull/607853/head";
       flake = false;
     };
 
@@ -41,26 +31,6 @@
 
     prometheus-borgmatic-exporter = {
       url = "github:NixOS/nixpkgs/pull/608222/head";
-      flake = false;
-    };
-
-    "python3Packages.chromadb" = {
-      url = "github:NixOS/nixpkgs/pull/607414/head";
-      flake = false;
-    };
-
-    "python3Packages.hid-parser" = {
-      url = "github:NixOS/nixpkgs/pull/607160/head";
-      flake = false;
-    };
-
-    "python3Packages.opentelemetry-instrumentation" = {
-      url = "github:NixOS/nixpkgs/pull/607096/head";
-      flake = false;
-    };
-
-    "python3Packages.tables" = {
-      url = "github:NixOS/nixpkgs/pull/607424/head";
       flake = false;
     };
 
@@ -104,14 +74,6 @@
             prev.callPackage (import "${inputs.bazecor}/pkgs/by-name/ba/bazecor/package.nix") { }
           );
 
-          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=607276
-          deluge-2_x =
-            nixpkgs.lib.throwIf
-              (prev.deluge-2_x.pname != "deluge-gtk" || prev.deluge-2_x ? dontCheckPythonMetadata)
-              "deluge in nixpkgs changed; remove this override"
-              (prev.callPackages (import "${inputs.deluge}/pkgs/applications/networking/p2p/deluge") { })
-              .deluge-gtk;
-
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=467867
           gamedig = preferNewer prev "gamedig" (
             prev.callPackage (import "${inputs.gamedig}/pkgs/by-name/ga/gamedig/package.nix") { }
@@ -121,15 +83,6 @@
           headplane = preferNewer prev "headplane" (
             prev.callPackage (import "${inputs.headplane}/pkgs/by-name/he/headplane/package.nix") { }
           );
-
-          home-assistant-custom-lovelace-modules = prev.home-assistant-custom-lovelace-modules // {
-            # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=607853
-            mini-graph-card = preferNewer prev.home-assistant-custom-lovelace-modules "mini-graph-card" (
-              prev.callPackage (import "${
-                inputs."home-assistant-custom-lovelace-modules.mini-graph-card"
-              }/pkgs/servers/home-assistant/custom-lovelace-modules/mini-graph-card/package.nix") { }
-            );
-          };
 
           # TODO remove when upstream supports SQLAlchemy 2.1, it makes psycopg the
           # default driver of postgresql:// URLs
@@ -161,7 +114,7 @@
           };
 
           pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
-            (pythonFinal: pythonPrev: {
+            (_: pythonPrev: {
               # TODO remove when fixed in nixpkgs
               fastmcp =
                 nixpkgs.lib.throwIf (nixpkgs.lib.versionOlder "3.4.7" pythonPrev.fastmcp.version)
@@ -173,86 +126,6 @@
                     })
                   );
 
-              # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=607160
-              hid-parser =
-                nixpkgs.lib.throwIf (nixpkgs.lib.hasInfix "flit_core" (pythonPrev.hid-parser.postPatch or ""))
-                  "hid-parser in nixpkgs already relaxes the flit-core bound; remove this override"
-                  (
-                    pythonFinal.callPackage (import "${
-                      inputs."python3Packages.hid-parser"
-                    }/pkgs/development/python-modules/hid-parser") { }
-                  );
-
-              # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=607096
-              opentelemetry-instrumentation-fastapi =
-                let
-                  package = pythonPrev.opentelemetry-instrumentation-fastapi;
-                in
-                nixpkgs.lib.throwIf
-                  (nixpkgs.lib.versionOlder "0.64b0" package.version || (package.disabledTestPaths or [ ]) != [ ])
-                  "opentelemetry-instrumentation-fastapi changed in nixpkgs; remove this override"
-                  (
-                    pythonFinal.callPackage (import "${
-                      inputs."python3Packages.opentelemetry-instrumentation"
-                    }/pkgs/development/python-modules/opentelemetry-instrumentation-fastapi") { }
-                  );
-
-              # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=607096
-              opentelemetry-instrumentation-sqlalchemy =
-                let
-                  package = pythonPrev.opentelemetry-instrumentation-sqlalchemy;
-                in
-                nixpkgs.lib.throwIf
-                  (
-                    nixpkgs.lib.versionOlder "0.64b0" package.version
-                    || nixpkgs.lib.elem "sqlalchemy" (package.pythonRelaxDeps or [ ])
-                  )
-                  "opentelemetry-instrumentation-sqlalchemy changed in nixpkgs; remove this override"
-                  (
-                    pythonFinal.callPackage (import "${
-                      inputs."python3Packages.opentelemetry-instrumentation"
-                    }/pkgs/development/python-modules/opentelemetry-instrumentation-sqlalchemy") { }
-                  );
-
-              # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=607414
-              chromadb =
-                let
-                  package = pythonPrev.chromadb;
-                in
-                nixpkgs.lib.throwIf
-                  (
-                    nixpkgs.lib.versionOlder "1.5.9" package.version
-                    || nixpkgs.lib.any (patch: nixpkgs.lib.hasSuffix "pytest-9-nodeid.patch" (toString patch)) (
-                      package.patches or [ ]
-                    )
-                  )
-                  "chromadb changed in nixpkgs; remove this override"
-                  (
-                    pythonFinal.callPackage
-                      (import "${inputs."python3Packages.chromadb"}/pkgs/development/python-modules/chromadb")
-                      {
-                        zstd-c = prev.zstd;
-                      }
-                  );
-
-              # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=607424
-              tables =
-                let
-                  package = pythonPrev.tables;
-                in
-                nixpkgs.lib.throwIf
-                  (
-                    nixpkgs.lib.versionOlder "3.11.1" package.version
-                    || nixpkgs.lib.any (
-                      patch: nixpkgs.lib.hasSuffix "blosc2-filter-buffer-size.patch" (toString patch)
-                    ) package.patches
-                  )
-                  "tables changed in nixpkgs; remove this override"
-                  (
-                    pythonFinal.callPackage (import "${
-                      inputs."python3Packages.tables"
-                    }/pkgs/development/python-modules/tables") { }
-                  );
             })
           ];
 

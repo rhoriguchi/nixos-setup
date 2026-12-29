@@ -222,7 +222,7 @@ in
         deluge = {
           enable = true;
 
-          package = pkgs.deluge-2_x.overrideAttrs (oldAttrs: {
+          package = pkgs.deluge.overrideAttrs (oldAttrs: {
             patches = (oldAttrs.patches or [ ]) ++ [ ./remove-web-login.patch ];
           });
 
