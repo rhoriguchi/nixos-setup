@@ -39,7 +39,7 @@ in
       restartUnits = [ config.systemd.services.webdav.name ];
 
       content = ''
-        WEBDAV_ADMIN_PASSWORD=${config.sops.placeholder."services/webdav/users/admin"}
+        WEBDAV_ADMIN_PASSWORD={bcrypt}${config.sops.placeholder."services/webdav/users/admin"}
       '';
     };
   };
@@ -54,7 +54,7 @@ in
         address = "127.0.0.1";
         port = 6065;
 
-        behindProxy = true;
+        behind_proxy = true;
 
         directory = syncSignalBackupBindmountDir;
         permissions = "CRUD";
