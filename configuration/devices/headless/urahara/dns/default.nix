@@ -120,6 +120,7 @@ let
                 "radarr.00a.ch"
                 "rustdesk.00a.ch"
                 "sonarr.00a.ch"
+                "strata.00a.ch"
                 "tautulli.00a.ch"
                 "webdav.00a.ch"
               ]);

@@ -81,6 +81,10 @@ in
       type = lib.types.attrsOf lib.types.str;
       default = { };
     };
+    environmentFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -129,7 +133,7 @@ in
 
           HINDSIGHT_API_DATABASE_URL = "postgresql://hindsight@/hindsight?host=/run/postgresql";
 
-          HINDSIGHT_API_LLM_PROVIDER = "ollama";
+          HINDSIGHT_API_LLM_PROVIDER = "openai";
           HINDSIGHT_API_LLM_BASE_URL = cfg.llm.baseUrl;
           HINDSIGHT_API_LLM_MODEL = cfg.llm.model;
 
@@ -149,6 +153,7 @@ in
             StateDirectory = "hindsight";
             CacheDirectory = "hindsight";
             WorkingDirectory = "/var/lib/hindsight";
+            EnvironmentFile = lib.mkIf (cfg.environmentFile != null) cfg.environmentFile;
           }
         ];
       };

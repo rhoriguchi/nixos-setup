@@ -5,13 +5,12 @@
   ...
 }:
 let
-  llmModel = "gemma4:12b";
+  llmModel = "qwen4-35b-a3b-compact";
 
-  aiProviders = lib.optionals config.services.ollama.syncModels [
+  aiProviders = [
     {
-      name = "Ollama - ${llmModel}";
-      baseUrl = "http://127.0.0.1:${toString config.services.prometheus.exporters.ollama.port}/v1";
-      apiKey = "ollama";
+      name = "Strata - ${llmModel}";
+      baseUrl = "http://127.0.0.1:${toString config.services.strata.port}/v1";
       model = llmModel;
       image = true;
     }
@@ -40,16 +39,14 @@ let
       );
 in
 {
-  assertions = [
-    {
-      assertion = lib.elem llmModel config.services.ollama.loadModels;
-      message = "mealie AI model ${llmModel} is not in services.ollama.loadModels";
-    }
-  ];
-
   sops = {
     secrets = {
       "services/authelia/oidc/clientSecrets/mealie/secret" = { };
+
+      "mealie+services/llm/apiKey" = {
+        key = "services/llm/apiKey";
+        restartUnits = [ config.systemd.services.mealie-setup.name ];
+      };
 
       "services/mealie/users/admin".restartUnits = [
         config.systemd.services.mealie-setup.name
@@ -127,6 +124,7 @@ in
 
       LoadCredential = [
         "mealieAdminPassword:${config.sops.secrets."services/mealie/users/admin".path}"
+        "llmApiKey:${config.sops.secrets."mealie+services/llm/apiKey".path}"
       ];
     };
   };

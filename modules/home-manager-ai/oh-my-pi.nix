@@ -403,12 +403,12 @@ in
           defaultThinkingLevel = "medium";
 
           modelRoles = {
-            default = "ollama/gemma4:12b";
-            commit = "ollama/gemma4:12b";
-            advisor = "ollama/gemma3:1b";
-            smol = "ollama/gemma4:12b";
+            default = "strata/qwen4-35b-a3b-compact";
+            commit = "strata/qwen4-35b-a3b-compact";
+            advisor = "llama-cpp/gemma3:1b";
+            smol = "strata/qwen4-35b-a3b-compact";
 
-            judge = "ollama/gemma4:12b";
+            judge = "strata/qwen4-35b-a3b-compact";
           };
         };
 
@@ -418,15 +418,45 @@ in
       };
 
       "${homeDirectory}/.omp/agent/models.yml".source = yamlFormat.generate "models.yml" {
-        providers.ollama = {
-          baseUrl = "http://xxlpitu-tier.tailnet:11434/v1";
-          api = "openai-responses";
-          auth = "none";
-          discovery.type = "ollama";
+        providers = {
+          strata = {
+            baseUrl = "http://xxlpitu-tier.tailnet:11434/v1";
+            api = "openai-completions";
+            apiKey = "!cat ${config.programs.llm.apiKeyFile}";
 
-          modelOverrides = {
-            "gemma4:12b".contextWindow = 128 * 1024;
-            "gemma3:1b".contextWindow = 32 * 1024;
+            compat = {
+              supportsReasoningEffort = true;
+              reasoningDisableMode = "none-effort";
+            };
+
+            models = [
+              {
+                id = "qwen4-35b-a3b-compact";
+                name = "Qwen4 35B A3B";
+                reasoning = true;
+                input = [
+                  "text"
+                  "image"
+                ];
+                contextWindow = 128 * 1024;
+                maxTokens = 16 * 1024;
+              }
+            ];
+          };
+
+          llama-cpp = {
+            baseUrl = "http://xxlpitu-tier.tailnet:11435/v1";
+            api = "openai-completions";
+            apiKey = "!cat ${config.programs.llm.apiKeyFile}";
+            models = [
+              {
+                id = "gemma3:1b";
+                name = "Gemma 3 1B";
+                input = [ "text" ];
+                contextWindow = 32 * 1024;
+                maxTokens = 4 * 1024;
+              }
+            ];
           };
         };
       };

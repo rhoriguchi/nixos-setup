@@ -172,13 +172,13 @@
             "uid": "P8E80F9AEF21F6940"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({unit=\"ollama.service\"} |= \"predicted to exceed available memory, evicting\" [$__range]))",
+          "expr": "sum(count_over_time({unit=\"podman-strata.service\"} |= \"model unloaded\" [$__range]))",
           "legendFormat": "__auto",
           "queryType": "instant",
           "refId": "A"
         }
       ],
-      "title": "Model evictions (range)",
+      "title": "Model unloads (range)",
       "type": "stat"
     },
     {
@@ -242,13 +242,13 @@
             "uid": "P8E80F9AEF21F6940"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({unit=\"ollama.service\"} |= \"[GIN]\" | regexp `\\|\\s+(?P<status>\\d+)\\s+\\|\\s+(?P<dur>\\S+)\\s+\\|\\s+(?P<ip>\\S+)\\s+\\|\\s+(?P<method>\\w+)\\s+\"(?P<path>[^\"]+)\"` | path=~\"/api/chat|/api/generate|/v1/.+\" | status=~\"5..\" [$__range]))",
+          "expr": "sum(count_over_time({unit=\"podman-strata.service\"} |~ \"(?i)error|\\\\[X\\\\]\" [$__range]))",
           "legendFormat": "__auto",
           "queryType": "instant",
           "refId": "A"
         }
       ],
-      "title": "Ollama 5xx (range)",
+      "title": "Strata errors (range)",
       "type": "stat"
     },
     {
@@ -468,7 +468,7 @@
       },
       "id": 8,
       "panels": [],
-      "title": "GPU (Quadro RTX 5000, shared by Ollama, Subgen, Kokoro and Jellyfin)",
+      "title": "GPU (Quadro RTX 5000, shared by Strata, llama.cpp, Subgen, Kokoro and Jellyfin)",
       "type": "row"
     },
     {
@@ -1316,7 +1316,7 @@
             "uid": "PBFA97CFB590B2093"
           },
           "editorMode": "code",
-          "expr": "sum by (service_name) (netdata_systemd_service_cpu_utilization_percentage_average{hostname=\"XXLPitu-Tier\", service_name=~\"ollama|hindsight|mealie\"})",
+          "expr": "sum by (service_name) (netdata_systemd_service_cpu_utilization_percentage_average{hostname=\"XXLPitu-Tier\", service_name=~\"llama-cpp|hindsight|mealie\"})",
           "legendFormat": "{{service_name}}",
           "refId": "A",
           "range": true,
@@ -1343,6 +1343,18 @@
           "expr": "sum(netdata_cgroup_cpu_percentage_average{netdata_chart=\"cgroup_kokoro.cpu\"})",
           "legendFormat": "kokoro (container)",
           "refId": "C",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "sum(netdata_cgroup_cpu_percentage_average{netdata_chart=\"cgroup_strata.cpu\"})",
+          "legendFormat": "strata (container)",
+          "refId": "D",
           "range": true,
           "instant": false
         }
@@ -1436,7 +1448,7 @@
             "uid": "PBFA97CFB590B2093"
           },
           "editorMode": "code",
-          "expr": "sum by (service_name) (netdata_systemd_service_memory_ram_usage_MiB_average{hostname=\"XXLPitu-Tier\", netdata_dimension=~\"anon|file\", service_name=~\"ollama|hindsight|mealie\"}) * 1048576",
+          "expr": "sum by (service_name) (netdata_systemd_service_memory_ram_usage_MiB_average{hostname=\"XXLPitu-Tier\", netdata_dimension=~\"anon|file\", service_name=~\"llama-cpp|hindsight|mealie\"}) * 1048576",
           "legendFormat": "{{service_name}}",
           "refId": "A",
           "range": true,
@@ -1465,6 +1477,18 @@
           "refId": "C",
           "range": true,
           "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "sum(netdata_cgroup_mem_usage_MiB_average{netdata_chart=\"cgroup_strata.mem_usage\", netdata_dimension=\"ram\"}) * 1048576",
+          "legendFormat": "strata (container)",
+          "refId": "D",
+          "range": true,
+          "instant": false
         }
       ],
       "title": "RAM",
@@ -1480,7 +1504,7 @@
       },
       "id": 19,
       "panels": [],
-      "title": "Ollama (via exporter proxy; evictions and errors from its log)",
+      "title": "LLM servers (metrics; unloads and errors from the Strata log)",
       "type": "row"
     },
     {
@@ -1570,14 +1594,14 @@
             "uid": "PBFA97CFB590B2093"
           },
           "editorMode": "code",
-          "expr": "sum by (model) (avg_over_time(netdata_prometheus_Ollama_ollama_requests_total_requests_persec_average[$__interval])) * $__interval_ms / 1000",
-          "legendFormat": "{{model}}",
+          "expr": "sum(avg_over_time({__name__=~\"netdata_prometheus_Strata.*_vllm.request_success_total_.*\"}[$__interval])) * $__interval_ms / 1000",
+          "legendFormat": "qwen4",
           "refId": "A",
           "range": true,
           "instant": false
         }
       ],
-      "title": "Requests by model",
+      "title": "Requests (Strata)",
       "type": "timeseries"
     },
     {
@@ -1666,8 +1690,8 @@
             "uid": "PBFA97CFB590B2093"
           },
           "editorMode": "code",
-          "expr": "sum by (model) (sum_over_time(netdata_prometheus_Ollama_ollama_response_seconds_sum_seconds_average[$__interval])) / sum by (model) (sum_over_time(netdata_prometheus_Ollama_ollama_response_seconds_count_events_persec_average[$__interval]))",
-          "legendFormat": "{{model}}",
+          "expr": "sum(sum_over_time({__name__=~\"netdata_prometheus_Strata.*_vllm.e2e_request_latency_seconds_sum_.*\"}[$__interval])) / sum(sum_over_time({__name__=~\"netdata_prometheus_Strata.*_vllm.e2e_request_latency_seconds_count_.*\"}[$__interval]))",
+          "legendFormat": "qwen4",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1763,9 +1787,33 @@
             "uid": "PBFA97CFB590B2093"
           },
           "editorMode": "code",
-          "expr": "sum by (model) (netdata_prometheus_Ollama_ollama_inflight_requests_requests_average)",
-          "legendFormat": "{{model}}",
+          "expr": "sum({__name__=~\"netdata_prometheus_Strata.*_vllm.num_requests_running_.*\"})",
+          "legendFormat": "qwen4 running",
           "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "sum({__name__=~\"netdata_prometheus_Strata.*_vllm.num_requests_waiting_.*\"})",
+          "legendFormat": "qwen4 waiting",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "sum({__name__=~\"netdata_prometheus_LlamaCpp_llamacpp.requests_processing_.*\"})",
+          "legendFormat": "gemma3",
+          "refId": "C",
           "range": true,
           "instant": false
         }
@@ -1859,8 +1907,8 @@
             "uid": "PBFA97CFB590B2093"
           },
           "editorMode": "code",
-          "expr": "sum(netdata_prometheus_Ollama_ollama_tokens_processed_total_processed_persec_average)",
-          "legendFormat": "prompt",
+          "expr": "sum({__name__=~\"netdata_prometheus_Strata.*_vllm.prompt_tokens_total_.*\"})",
+          "legendFormat": "qwen4 prompt",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1871,9 +1919,33 @@
             "uid": "PBFA97CFB590B2093"
           },
           "editorMode": "code",
-          "expr": "sum(netdata_prometheus_Ollama_ollama_tokens_generated_total_generated_persec_average)",
-          "legendFormat": "generated",
+          "expr": "sum({__name__=~\"netdata_prometheus_Strata.*_vllm.generation_tokens_total_.*\"})",
+          "legendFormat": "qwen4 generated",
           "refId": "B",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "sum({__name__=~\"netdata_prometheus_LlamaCpp_llamacpp.prompt_tokens_total_.*\"})",
+          "legendFormat": "gemma3 prompt",
+          "refId": "C",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "sum({__name__=~\"netdata_prometheus_LlamaCpp_llamacpp.tokens_predicted_total_.*\"})",
+          "legendFormat": "gemma3 generated",
+          "refId": "D",
           "range": true,
           "instant": false
         }
@@ -1967,14 +2039,38 @@
             "uid": "PBFA97CFB590B2093"
           },
           "editorMode": "code",
-          "expr": "sum by (model) (sum_over_time(netdata_prometheus_Ollama_ollama_tokens_per_second_sum_second_persec_average[$__interval])) / sum by (model) (sum_over_time(netdata_prometheus_Ollama_ollama_tokens_per_second_count_events_persec_average[$__interval]))",
-          "legendFormat": "{{model}}",
+          "expr": "max({__name__=~\"netdata_prometheus_Strata.*_strata.last_decode_tok_s_.*\"})",
+          "legendFormat": "qwen4 generation",
           "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "max({__name__=~\"netdata_prometheus_LlamaCpp_llamacpp.predicted_tokens_seconds_.*\"})",
+          "legendFormat": "gemma3 generation",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "max({__name__=~\"netdata_prometheus_LlamaCpp_llamacpp.prompt_tokens_seconds_.*\"})",
+          "legendFormat": "gemma3 prompt",
+          "refId": "C",
           "range": true,
           "instant": false
         }
       ],
-      "title": "Generation speed (average per request)",
+      "title": "Speed (tokens/s)",
       "type": "timeseries"
     },
     {
@@ -2063,44 +2159,20 @@
             "uid": "PBFA97CFB590B2093"
           },
           "editorMode": "code",
-          "expr": "sum(sum_over_time(netdata_prometheus_Ollama_ollama_load_duration_seconds_sum_seconds_average[$__interval])) / sum(sum_over_time(netdata_prometheus_Ollama_ollama_load_duration_seconds_count_events_persec_average[$__interval]))",
-          "legendFormat": "model load",
+          "expr": "sum(sum_over_time({__name__=~\"netdata_prometheus_Strata.*_vllm.time_to_first_token_seconds_sum_.*\"}[$__interval])) / sum(sum_over_time({__name__=~\"netdata_prometheus_Strata.*_vllm.time_to_first_token_seconds_count_.*\"}[$__interval]))",
+          "legendFormat": "qwen4",
           "refId": "A",
-          "range": true,
-          "instant": false
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PBFA97CFB590B2093"
-          },
-          "editorMode": "code",
-          "expr": "sum(sum_over_time(netdata_prometheus_Ollama_ollama_prompt_eval_duration_seconds_sum_seconds_average[$__interval])) / sum(sum_over_time(netdata_prometheus_Ollama_ollama_prompt_eval_duration_seconds_count_events_persec_average[$__interval]))",
-          "legendFormat": "prompt evaluation",
-          "refId": "B",
-          "range": true,
-          "instant": false
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PBFA97CFB590B2093"
-          },
-          "editorMode": "code",
-          "expr": "sum(sum_over_time(netdata_prometheus_Ollama_ollama_eval_duration_seconds_sum_seconds_average[$__interval])) / sum(sum_over_time(netdata_prometheus_Ollama_ollama_eval_duration_seconds_count_events_persec_average[$__interval]))",
-          "legendFormat": "generation",
-          "refId": "C",
           "range": true,
           "instant": false
         }
       ],
-      "title": "Average duration by phase",
+      "title": "Average time to first token",
       "type": "timeseries"
     },
     {
       "datasource": {
-        "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
       },
       "fieldConfig": {
         "defaults": {
@@ -2152,7 +2224,7 @@
               }
             ]
           },
-          "unit": "short"
+          "unit": "none"
         },
         "overrides": []
       },
@@ -2180,17 +2252,18 @@
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({unit=\"ollama.service\"} |= \"predicted to exceed available memory, evicting\" [$__interval]))",
-          "legendFormat": "evictions",
-          "queryType": "range",
+          "expr": "1 - max({__name__=~\"netdata_prometheus_Strata.*_strata.live_state_.*\", state=\"unloaded\"})",
+          "legendFormat": "qwen4",
+          "range": true,
+          "instant": false,
           "refId": "A"
         }
       ],
-      "title": "Model evictions (VRAM pressure)",
+      "title": "Model loaded",
       "type": "timeseries"
     },
     {
@@ -2228,7 +2301,7 @@
             "uid": "P8E80F9AEF21F6940"
           },
           "editorMode": "code",
-          "expr": "{unit=\"ollama.service\"} |~ \"level=(WARN|ERROR)\"",
+          "expr": "{unit=~\"podman-strata.service|llama-cpp.service\"} |~ \"(?i)warn|error|\\\\[!\\\\]|\\\\[X\\\\]\"",
           "legendFormat": "",
           "queryType": "range",
           "refId": "A",

@@ -244,7 +244,8 @@ in
               ip = [
                 "tcp:5000" # Harmonia
                 "tcp:8888" # Hindsight
-                "tcp:11434" # Ollama
+                "tcp:11434" # Strata
+                "tcp:11435" # llama.cpp
               ];
             }
             {

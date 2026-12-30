@@ -5,7 +5,7 @@
   ...
 }:
 let
-  chatModel = "gemma4:12b";
+  chatModel = "qwen4-35b-a3b-compact";
   taskModel = "gemma3:1b";
 
   webuiPort = 8780;
@@ -254,19 +254,10 @@ let
       );
 in
 {
-  assertions = [
-    {
-      assertion = lib.elem chatModel config.services.ollama.loadModels;
-      message = "open-webui chat model ${chatModel} is not in services.ollama.loadModels";
-    }
-    {
-      assertion = lib.elem taskModel config.services.ollama.loadModels;
-      message = "open-webui task model ${taskModel} is not in services.ollama.loadModels";
-    }
-  ];
-
   sops = {
     secrets = {
+      "open-webui+services/llm/apiKey".key = "services/llm/apiKey";
+
       "services/authelia/oidc/clientSecrets/open-webui/secret" = { };
       "services/open-webui/githubToken" = { };
       "services/searx/secretKey" = { };
@@ -288,6 +279,10 @@ in
           OAUTH_CLIENT_SECRET=${
             config.sops.placeholder."services/authelia/oidc/clientSecrets/open-webui/secret"
           }
+
+          OPENAI_API_KEYS='${config.sops.placeholder."open-webui+services/llm/apiKey"};${
+            config.sops.placeholder."open-webui+services/llm/apiKey"
+          }'
 
           TOOL_SERVER_CONNECTIONS='${lib.toJSON (lib.attrValues mcps)}'
         '';
@@ -318,9 +313,12 @@ in
       port = webuiPort;
 
       environment = {
-        ENABLE_OLLAMA_API = "True";
-        OLLAMA_BASE_URL = "http://127.0.0.1:${toString config.services.prometheus.exporters.ollama.port}";
-        ENABLE_OPENAI_API = "False";
+        ENABLE_OLLAMA_API = "False";
+        ENABLE_OPENAI_API = "True";
+        OPENAI_API_BASE_URLS = lib.concatMapStringsSep ";" (port: "http://127.0.0.1:${toString port}/v1") [
+          config.services.strata.port
+          config.services.llama-cpp.settings.port
+        ];
         DEFAULT_MODELS = chatModel;
 
         DEFAULT_MODEL_METADATA = lib.toJSON {
@@ -383,7 +381,7 @@ in
         ENABLE_IMAGE_GENERATION = "False";
         ENABLE_COMMUNITY_SHARING = "True";
 
-        TASK_MODEL = taskModel;
+        TASK_MODEL_EXTERNAL = taskModel;
         ENABLE_TITLE_GENERATION = "True";
         ENABLE_TAGS_GENERATION = "True";
         ENABLE_FOLLOW_UP_GENERATION = "True";

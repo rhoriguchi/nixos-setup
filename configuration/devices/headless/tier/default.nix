@@ -16,6 +16,7 @@
     ./hindsight
     ./home-assistant
     ./jellyfin.nix
+    ./llama-cpp.nix
     ./loki.nix
     ./mal-export
     ./mealie
@@ -23,11 +24,11 @@
     ./nix-cache.nix
     ./nix-remote-builder.nix
     ./nvidia-quadro-rtx-5000.nix
-    ./ollama.nix
     ./open-webui
     ./plex
     ./prometheus.nix
     ./rustdesk.nix
+    ./strata.nix
     ./tempo.nix
     ./tvtracktime
     ./tvtracktime-export

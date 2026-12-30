@@ -19,10 +19,11 @@ NEW_PASSWORD = read_credential("mealieAdminPassword")
 SETUP_USER_NAME = "@setupUserName@"
 SETUP_USER_EMAIL = "@setupUserEmail@"
 
-# Each entry: {"name", "baseUrl", "apiKey", "model", "default"?, "image"?, "audio"?}.
+# Each entry: {"name", "baseUrl", "model", "default"?, "image"?, "audio"?}.
 # The boolean role flags select which of Mealie's defaultProviderId/imageProviderId/
 # audioProviderId slots this provider is assigned to; a provider may fill more than one.
 AI_PROVIDERS = json.loads(r"""@aiProviders@""")
+AI_PROVIDER_API_KEY = read_credential("llmApiKey")
 AI_PROVIDER_ROLES = ("default", "image", "audio")
 AI_PROVIDER_TIMEOUT_SECONDS = 60 * 5
 
@@ -88,7 +89,7 @@ class MealieClient:
         body = {
             "name": provider["name"],
             "baseUrl": provider["baseUrl"],
-            "apiKey": provider["apiKey"],
+            "apiKey": AI_PROVIDER_API_KEY,
             "model": provider["model"],
             "timeout": AI_PROVIDER_TIMEOUT_SECONDS,
         }

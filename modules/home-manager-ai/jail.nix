@@ -314,6 +314,7 @@ in
           (writeSandboxAgentsFile name allPkgs)
 
           (jail.combinators.try-readonly "/usr/bin/env")
+          (jail.combinators.try-readonly config.programs.llm.apiKeyFile)
 
           (jail.combinators.try-fwd-env "LOCALE_ARCHIVE")
           (jail.combinators.try-fwd-env "EDITOR")

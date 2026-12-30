@@ -17,6 +17,8 @@
     secrets = {
       "nix/settings/access-tokens/github.com" = { };
 
+      "services/llm/apiKey".owner = "rhoriguchi";
+
       "users/rhoriguchi".neededForUsers = true;
       "users/sillert".neededForUsers = true;
     };
@@ -90,6 +92,9 @@
   };
 
   programs.gnupg.agent.enable = true;
+
+  home-manager.users.rhoriguchi.programs.llm.apiKeyFile =
+    config.sops.secrets."services/llm/apiKey".path;
 
   users.users = {
     rhoriguchi = {

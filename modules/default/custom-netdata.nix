@@ -95,6 +95,10 @@ in
                   type = lib.types.nullOr lib.types.nonEmptyStr;
                   default = null;
                 };
+                bearerTokenFile = lib.mkOption {
+                  type = lib.types.nullOr lib.types.nonEmptyStr;
+                  default = null;
+                };
               };
             }
           );
@@ -814,6 +818,15 @@ in
                 name = "Sonarr";
                 url = "http://127.0.0.1:${toString config.services.prometheus.exporters.exportarr-sonarr.port}/metrics";
               }
+              ++
+                lib.optional (config.services.strata.enable && config.services.strata.prometheusExporter.enable)
+                  {
+                    name = "Strata";
+                    url = "http://127.0.0.1:${toString config.services.strata.port}/metrics?format=prometheus";
+                    bearer_token_file = config.services.strata.prometheusExporter.apiKeyFile;
+                    # The built-in vllm profile renames charts and drops metrics
+                    profiles.mode = "none";
+                  }
               ++ lib.optional config.services.syncthing.enable {
                 name = "Syncthing";
                 url = "http://${config.services.syncthing.guiAddress}/metrics";
@@ -838,7 +851,9 @@ in
                 name = "Uptime Kuma";
                 url = "http://127.0.0.1:${toString config.services.uptime-kuma.settings.PORT}/metrics";
               }
-              ++ cfg.extraPrometheusJobs
+              ++ map (
+                job: removeAttrs job [ "bearerTokenFile" ] // { bearer_token_file = job.bearerTokenFile; }
+              ) cfg.extraPrometheusJobs
             );
           };
 

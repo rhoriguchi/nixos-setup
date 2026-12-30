@@ -68,7 +68,7 @@ let
     ]
   );
 
-  providerName = "ollama";
+  providerName = "strata";
 in
 {
   home = {
@@ -78,15 +78,15 @@ in
 
     file.".opencodereview/config.json".source = format.generate "config.json" {
       provider = providerName;
-      model = "gemma4:12b";
+      model = "qwen4-35b-a3b-compact";
 
       custom_providers.${providerName} = {
         url = "http://xxlpitu-tier.tailnet:11434/v1";
         protocol = "openai";
-        api_key = "ollama";
+        api_key_cmd = "cat ${config.programs.llm.apiKeyFile}";
         timeout_sec = 60 * 30;
         models = [
-          "gemma4:12b"
+          "qwen4-35b-a3b-compact"
         ];
       };
 
