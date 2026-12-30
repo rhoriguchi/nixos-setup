@@ -10,7 +10,7 @@ from hindsight_common import Hindsight, load_json, save_json
 DATABASE_PATH = "@databasePath@"
 HINDSIGHT_API_URL = "@hindsightApiUrl@"
 QUIET_SECONDS = 60 * 5
-STATE_PATH = os.path.join(os.environ["STATE_DIRECTORY"], "synced-chats.json")
+STATE_PATH = os.path.join(os.environ["STATE_DIRECTORY"], "synced-chat-messages.json")
 
 BANK_PREFIX = "@bankPrefix@"
 USER_NAME_PATTERN = re.compile(r"@userNamePattern@")
@@ -31,9 +31,7 @@ def save_state(state):
     save_json(STATE_PATH, state)
 
 
-def message_text(message):
-    content = message.get("content")
-
+def message_text(content, output):
     if isinstance(content, list):
         content = "".join(
             block.get("text", "")
@@ -47,32 +45,48 @@ def message_text(message):
     # Responses API messages keep their text in output items
     return "\n".join(
         part["text"]
-        for item in message.get("output") or []
+        for item in output or []
         if isinstance(item, dict) and item.get("type") == "message"
         for part in item.get("content") or []
         if isinstance(part, dict) and part.get("text")
     ).strip()
 
 
-def active_branch(chat):
-    history = chat.get("history") or {}
-    messages = history.get("messages") or {}
+def active_branch(database, chat_id, current_message_id):
+    rows = database.execute(
+        """
+        SELECT
+            id,
+            parent_id,
+            role,
+            content,
+            output
+        FROM
+            chat_message
+        WHERE
+            chat_id = ?
+        """,
+        (chat_id,),
+    )
+    # Row ids are prefixed with the chat id, parent_id and current_message_id are not
+    messages = {row[0].removeprefix(f"{chat_id}-"): row[1:] for row in rows}
 
     # Walk from the current leaf to the root; popping also guards against parent cycles
     branch = []
-    message = messages.pop(history.get("currentId"), None)
+    message = messages.pop(current_message_id, None)
     while message:
-        branch.append(message)
-        message = messages.pop(message.get("parentId"), None)
+        parent_id, role, content, output = message
+        branch.append((role, content, output))
+        message = messages.pop(parent_id, None)
 
     return reversed(branch)
 
 
-def transcript(chat, user_name):
+def transcript(branch, user_name):
     messages = [
-        (message["role"], message_text(message))
-        for message in active_branch(chat)
-        if message.get("role") in ("user", "assistant")
+        (role, message_text(json.loads(content or "null"), json.loads(output or "null")))
+        for role, content, output in branch
+        if role in ("user", "assistant")
     ]
     messages = [(role, text) for role, text in messages if text]
 
@@ -83,6 +97,22 @@ def transcript(chat, user_name):
         f"{user_name if role == 'user' else 'Assistant'}: {text}"
         for role, text in messages
     )
+
+
+def has_user_content(database, chat_id):
+    return database.execute(
+        """
+        SELECT
+            1
+        FROM
+            chat_message
+        WHERE
+            chat_id = ?
+            AND role = 'user'
+            AND content NOT IN ('""', '[]', 'null')
+        """,
+        (chat_id,),
+    ).fetchone()
 
 
 def bank_client(user_name):
@@ -202,7 +232,7 @@ def sync_chats(database, state):
             chat.id,
             chat.title,
             chat.updated_at,
-            chat.chat,
+            chat.current_message_id,
             chat.meta,
             user.name
         FROM
@@ -217,7 +247,7 @@ def sync_chats(database, state):
     ).fetchall()
     failures = 0
 
-    for chat_id, title, updated_at, raw_chat, raw_meta, raw_name in chats:
+    for chat_id, title, updated_at, current_message_id, raw_meta, raw_name in chats:
         if state.get(chat_id) == updated_at:
             continue
 
@@ -225,7 +255,13 @@ def sync_chats(database, state):
             user_name = bank_user_name(raw_name)
 
             internal = (json.loads(raw_meta or "{}") or {}).get("internal")
-            content = None if internal else transcript(json.loads(raw_chat), user_name)
+            content = None
+            if not internal:
+                branch = active_branch(database, chat_id, current_message_id)
+                content = transcript(branch, user_name)
+                # A change of the Open WebUI schema must not pass as an empty chat
+                if not content and has_user_content(database, chat_id):
+                    raise ValueError("no transcript although the chat has user messages")
 
             if content:
                 retain(chat_id, title, user_name, updated_at, content)
