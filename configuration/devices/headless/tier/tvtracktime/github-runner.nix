@@ -60,12 +60,24 @@ in
       # that expect an FHS-style dynamic linker, which NixOS doesn't provide.
       programs.nix-ld.enable = true;
 
-      systemd.tmpfiles.rules = lib.flatten (
-        map (index: [
-          "d /run/${user index} 0700 ${user index} ${group index}"
-          "d /run/${user index}/home 0700 ${user index} ${group index}"
-        ]) agentIndices
-      );
+      systemd = {
+        tmpfiles.rules = lib.flatten (
+          map (index: [
+            "d /run/${user index} 0700 ${user index} ${group index}"
+            "d /run/${user index}/home 0700 ${user index} ${group index}"
+          ]) agentIndices
+        );
+
+        services = lib.genAttrs' agentIndices (
+          index:
+          lib.nameValuePair "github-runner-tvtracktime-${toString index}" {
+            serviceConfig = {
+              Restart = lib.mkForce "always";
+              RestartSec = 5 + (index * 3);
+            };
+          }
+        );
+      };
 
       users = {
         users = lib.genAttrs' agentIndices (
@@ -109,16 +121,6 @@ in
           extraEnvironment = {
             HOME = "/run/${user index}/home";
             MAVEN_OPTS = "-Duser.home=/run/${user index}/home";
-          };
-        }
-      );
-
-      systemd.services = lib.genAttrs' agentIndices (
-        index:
-        lib.nameValuePair "github-runner-tvtracktime-${toString index}" {
-          serviceConfig = {
-            Restart = lib.mkForce "always";
-            RestartSec = 5 + (index * 3);
           };
         }
       );

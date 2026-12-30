@@ -353,13 +353,27 @@ let
         }
       );
 
-      systemd.tmpfiles.rules =
-        map (type: "d /var/lib/${instance type} 0750 ${userUid} ${groupGid}") typeNames
-        ++ lib.pipe bindmounts [
-          (map mountPath)
-          (lib.concat [ rootBindmountDir ])
-          (map (dir: "d ${dir} 0550 ${userUid} ${groupGid}"))
-        ];
+      systemd = {
+        tmpfiles.rules =
+          map (type: "d /var/lib/${instance type} 0750 ${userUid} ${groupGid}") typeNames
+          ++ lib.pipe bindmounts [
+            (map mountPath)
+            (lib.concat [ rootBindmountDir ])
+            (map (dir: "d ${dir} 0550 ${userUid} ${groupGid}"))
+          ];
+
+        services.declarr =
+          let
+            requiredUnits = containerUnits ++ [
+              config.systemd.services."container@deluge".name
+              config.systemd.services.jellyfin.name
+            ];
+          in
+          {
+            wants = requiredUnits;
+            after = requiredUnits;
+          };
+      };
 
       containers = forTypes createContainer;
 
@@ -396,18 +410,6 @@ let
           };
         };
       };
-
-      systemd.services.declarr =
-        let
-          requiredUnits = containerUnits ++ [
-            config.systemd.services."container@deluge".name
-            config.systemd.services.jellyfin.name
-          ];
-        in
-        {
-          wants = requiredUnits;
-          after = requiredUnits;
-        };
     };
 in
 {

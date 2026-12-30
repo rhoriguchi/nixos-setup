@@ -450,18 +450,20 @@ in
         enableACME = true;
         forceSSL = true;
 
-        locations."/" = {
-          proxyPass = "http://127.0.0.1:${toString webuiPort}";
+        locations = {
+          "/" = {
+            proxyPass = "http://127.0.0.1:${toString webuiPort}";
 
-          proxyWebsockets = true;
+            proxyWebsockets = true;
 
-          extraConfig = ''
-            proxy_buffering off;
-            proxy_read_timeout ${toString (60 * 5)}s;
-          '';
+            extraConfig = ''
+              proxy_buffering off;
+              proxy_read_timeout ${toString (60 * 5)}s;
+            '';
+          };
+
+          "/api/v1/auths/update/profile".return = 403;
         };
-
-        locations."/api/v1/auths/update/profile".return = 403;
       };
 
       "open-webui-hindsight" = {

@@ -8,134 +8,136 @@
 {
   home.packages = lib.mkIf config.programs.fastfetch.enable [ pkgs.nerd-fonts.roboto-mono ];
 
-  programs.zsh.shellAliases.neofetch = lib.mkIf config.programs.fastfetch.enable "${config.programs.fastfetch.package}/bin/fastfetch --config neofetch";
+  programs = {
+    zsh.shellAliases.neofetch = lib.mkIf config.programs.fastfetch.enable "${config.programs.fastfetch.package}/bin/fastfetch --config neofetch";
 
-  programs.fastfetch = {
-    enable = true;
+    fastfetch = {
+      enable = true;
 
-    settings = {
-      "$schema" = "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json";
+      settings = {
+        "$schema" = "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json";
 
-      logo.padding.top = 1;
+        logo.padding.top = 1;
 
-      display.separator = " 󰑃 ";
+        display.separator = " 󰑃 ";
 
-      modules = [
-        "break"
+        modules = [
+          "break"
 
-        {
-          type = "OS";
-          key = " DISTRO";
-          format = "{name} {version-id} ({codename}) {arch}";
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "Kernel";
-          key = "│ ├";
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "Packages";
-          key = "│ ├󰏖";
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "Shell";
-          key = "│ ├";
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "Disk";
-          key = "│ └";
-          folders = "/";
-          format = "{days} days";
-          keyColor = colors.normal.accent;
-        }
+          {
+            type = "OS";
+            key = " DISTRO";
+            format = "{name} {version-id} ({codename}) {arch}";
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "Kernel";
+            key = "│ ├";
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "Packages";
+            key = "│ ├󰏖";
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "Shell";
+            key = "│ ├";
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "Disk";
+            key = "│ └";
+            folders = "/";
+            format = "{days} days";
+            keyColor = colors.normal.accent;
+          }
 
-        {
-          type = "WM";
-          key = " DE/WM";
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "WMTheme";
-          key = "│ ├󰉼";
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "lm";
-          key = "│ ├󰍂";
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "Icons";
-          key = "│ ├󰀻";
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "Cursor";
-          key = "│ ├";
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "TerminalFont";
-          key = "│ ├";
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "Terminal";
-          key = "│ └";
-          keyColor = colors.normal.accent;
-        }
+          {
+            type = "WM";
+            key = " DE/WM";
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "WMTheme";
+            key = "│ ├󰉼";
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "lm";
+            key = "│ ├󰍂";
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "Icons";
+            key = "│ ├󰀻";
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "Cursor";
+            key = "│ ├";
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "TerminalFont";
+            key = "│ ├";
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "Terminal";
+            key = "│ └";
+            keyColor = colors.normal.accent;
+          }
 
-        {
-          type = "Host";
-          key = "󰌢 SYSTEM";
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "CPU";
-          key = "│ ├󰻠";
-          format = "{name}";
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "GPU";
-          key = "│ ├󰻑";
-          format = "{name}";
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "Display";
-          key = "│ ├󰍹";
-          compactType = "original-with-refresh-rate";
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "Memory";
-          key = "│ ├󰾆";
-          percent.type = [ "num" ];
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "Disk";
-          key = "│ ├󰉉";
-          format = "({mountpoint}) {size-used} / {size-total} ({size-percentage})";
-          percent.type = [ "num" ];
-          keyColor = colors.normal.accent;
-        }
-        {
-          type = "Uptime";
-          key = "│ └󰅐";
-          keyColor = colors.normal.accent;
-        }
+          {
+            type = "Host";
+            key = "󰌢 SYSTEM";
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "CPU";
+            key = "│ ├󰻠";
+            format = "{name}";
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "GPU";
+            key = "│ ├󰻑";
+            format = "{name}";
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "Display";
+            key = "│ ├󰍹";
+            compactType = "original-with-refresh-rate";
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "Memory";
+            key = "│ ├󰾆";
+            percent.type = [ "num" ];
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "Disk";
+            key = "│ ├󰉉";
+            format = "({mountpoint}) {size-used} / {size-total} ({size-percentage})";
+            percent.type = [ "num" ];
+            keyColor = colors.normal.accent;
+          }
+          {
+            type = "Uptime";
+            key = "│ └󰅐";
+            keyColor = colors.normal.accent;
+          }
 
-        "break"
+          "break"
 
-        "colors"
+          "colors"
 
-        "break"
-      ];
+          "break"
+        ];
+      };
     };
   };
 }

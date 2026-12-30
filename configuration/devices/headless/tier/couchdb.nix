@@ -73,11 +73,11 @@ in
     };
   };
 
-  services.custom-netdata.extraGoCollectors."go.d/couchdb.conf" =
-    lib.mkIf config.services.custom-netdata.enable
-      config.sops.templates."services.netdata.couchdbCollector".path;
-
   services = {
+    custom-netdata.extraGoCollectors."go.d/couchdb.conf" =
+      lib.mkIf config.services.custom-netdata.enable
+        config.sops.templates."services.netdata.couchdbCollector".path;
+
     couchdb = {
       enable = true;
 

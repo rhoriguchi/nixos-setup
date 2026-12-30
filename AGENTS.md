@@ -100,6 +100,9 @@ Check `git log --oneline -20` for examples first.
   `set -euo pipefail`). Order units with explicit `wants`/`after`, not
   `RestartSec` loops; per-app files only declare their own dependencies.
 - Set only non-default fields; remove comments before committing.
+- Never repeat an attribute key within a set: write `services = { a = ...;
+  b = ...; };`, not `services.a` and `services.b`. A single use stays dotted.
+  Does not apply to the generated `hardware-configuration.nix` files.
 - JSON templates: build from an attrset with `toJSON`; secrets via
   `config.sops.placeholder`.
 

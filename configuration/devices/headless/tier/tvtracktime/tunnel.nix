@@ -3,19 +3,21 @@ let
   tunnelId = "3406e183-7f28-49aa-b3ca-54154886a314";
 in
 {
-  sops.secrets = {
-    "services/cloudflared/tunnels/${tunnelId}/accountTag" = { };
-    "services/cloudflared/tunnels/${tunnelId}/tunnelSecret" = { };
-  };
-
-  sops.templates."services.cloudflared.tunnels.${tunnelId}.credentialsFile" = {
-    content = lib.toJSON {
-      AccountTag = config.sops.placeholder."services/cloudflared/tunnels/${tunnelId}/accountTag";
-      TunnelSecret = config.sops.placeholder."services/cloudflared/tunnels/${tunnelId}/tunnelSecret";
-      TunnelID = tunnelId;
+  sops = {
+    secrets = {
+      "services/cloudflared/tunnels/${tunnelId}/accountTag" = { };
+      "services/cloudflared/tunnels/${tunnelId}/tunnelSecret" = { };
     };
 
-    restartUnits = [ config.systemd.services."cloudflared-tunnel-${tunnelId}".name ];
+    templates."services.cloudflared.tunnels.${tunnelId}.credentialsFile" = {
+      content = lib.toJSON {
+        AccountTag = config.sops.placeholder."services/cloudflared/tunnels/${tunnelId}/accountTag";
+        TunnelSecret = config.sops.placeholder."services/cloudflared/tunnels/${tunnelId}/tunnelSecret";
+        TunnelID = tunnelId;
+      };
+
+      restartUnits = [ config.systemd.services."cloudflared-tunnel-${tunnelId}".name ];
+    };
   };
 
   services.cloudflared = {

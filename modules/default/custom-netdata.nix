@@ -51,110 +51,112 @@ let
 in
 {
   options = {
-    services.custom-netdata = {
-      enable = lib.mkEnableOption "Monitoring with Netdata";
-      parent.enable = lib.mkEnableOption "Accepting streams from child nodes";
-      child = {
-        enable = lib.mkEnableOption "Streaming to a parent node";
+    services = {
+      custom-netdata = {
+        enable = lib.mkEnableOption "Monitoring with Netdata";
+        parent.enable = lib.mkEnableOption "Accepting streams from child nodes";
+        child = {
+          enable = lib.mkEnableOption "Streaming to a parent node";
 
-        parentHostname = lib.mkOption {
-          type = lib.types.nullOr lib.types.nonEmptyStr;
+          parentHostname = lib.mkOption {
+            type = lib.types.nullOr lib.types.nonEmptyStr;
+            default = null;
+          };
+          parentAddress = lib.mkOption {
+            type = lib.types.nullOr lib.types.nonEmptyStr;
+            default = null;
+          };
+        };
+        claimTokenFile = lib.mkOption {
+          type = lib.types.nullOr lib.types.path;
           default = null;
         };
-        parentAddress = lib.mkOption {
-          type = lib.types.nullOr lib.types.nonEmptyStr;
-          default = null;
+        webPort = lib.mkOption {
+          type = lib.types.port;
+          default = 19999;
         };
-      };
-      claimTokenFile = lib.mkOption {
-        type = lib.types.nullOr lib.types.path;
-        default = null;
-      };
-      webPort = lib.mkOption {
-        type = lib.types.port;
-        default = 19999;
-      };
-      streamPort = lib.mkOption {
-        type = lib.types.port;
-        default = 19996;
-        readOnly = true;
-      };
-      localApiKey = lib.mkOption {
-        type = lib.types.nonEmptyStr;
-        default = "nspawn-local";
-        readOnly = true;
-      };
-      extraPrometheusJobs = lib.mkOption {
-        type = lib.types.listOf (
-          lib.types.submodule {
+        streamPort = lib.mkOption {
+          type = lib.types.port;
+          default = 19996;
+          readOnly = true;
+        };
+        localApiKey = lib.mkOption {
+          type = lib.types.nonEmptyStr;
+          default = "nspawn-local";
+          readOnly = true;
+        };
+        extraPrometheusJobs = lib.mkOption {
+          type = lib.types.listOf (
+            lib.types.submodule {
+              options = {
+                name = lib.mkOption { type = lib.types.nonEmptyStr; };
+                url = lib.mkOption { type = lib.types.nonEmptyStr; };
+                password = lib.mkOption {
+                  type = lib.types.nullOr lib.types.nonEmptyStr;
+                  default = null;
+                };
+              };
+            }
+          );
+          default = [ ];
+        };
+        extraGoCollectors = lib.mkOption {
+          type = lib.types.attrsOf lib.types.path;
+          default = { };
+        };
+        streamConf = lib.mkOption {
+          type = lib.types.submodule {
             options = {
-              name = lib.mkOption { type = lib.types.nonEmptyStr; };
-              url = lib.mkOption { type = lib.types.nonEmptyStr; };
-              password = lib.mkOption {
+              apiKey = lib.mkOption { type = lib.types.nonEmptyStr; };
+              text = lib.mkOption {
+                type = lib.types.str;
+                internal = true;
+              };
+              file = lib.mkOption {
+                type = lib.types.path;
+              };
+            };
+          };
+        };
+        healthAlarmNotify = lib.mkOption {
+          type = lib.types.submodule {
+            options = {
+              text = lib.mkOption {
+                type = lib.types.str;
+                internal = true;
+              };
+              file = lib.mkOption {
+                type = lib.types.path;
+              };
+              discordWebhookUrl = lib.mkOption {
                 type = lib.types.nullOr lib.types.nonEmptyStr;
                 default = null;
               };
             };
+          };
+          default = { };
+        };
+        ephemeral = lib.mkEnableOption "Marking this node as ephemeral (no disconnect alerts, auto-cleanup on the parent)";
+        debug = lib.mkOption {
+          type = lib.types.submodule {
+            options = {
+              enable = lib.mkOption {
+                type = lib.types.bool;
+                default = false;
+              };
+            };
+          };
+          default = { };
+        };
+      };
+
+      authelia.instances = lib.mkOption {
+        type = lib.types.attrsOf (
+          lib.types.submodule {
+            config.settings.telemetry.metrics.enabled = lib.mkIf cfg.enable true;
           }
         );
-        default = [ ];
       };
-      extraGoCollectors = lib.mkOption {
-        type = lib.types.attrsOf lib.types.path;
-        default = { };
-      };
-      streamConf = lib.mkOption {
-        type = lib.types.submodule {
-          options = {
-            apiKey = lib.mkOption { type = lib.types.nonEmptyStr; };
-            text = lib.mkOption {
-              type = lib.types.str;
-              internal = true;
-            };
-            file = lib.mkOption {
-              type = lib.types.path;
-            };
-          };
-        };
-      };
-      healthAlarmNotify = lib.mkOption {
-        type = lib.types.submodule {
-          options = {
-            text = lib.mkOption {
-              type = lib.types.str;
-              internal = true;
-            };
-            file = lib.mkOption {
-              type = lib.types.path;
-            };
-            discordWebhookUrl = lib.mkOption {
-              type = lib.types.nullOr lib.types.nonEmptyStr;
-              default = null;
-            };
-          };
-        };
-        default = { };
-      };
-      ephemeral = lib.mkEnableOption "Marking this node as ephemeral (no disconnect alerts, auto-cleanup on the parent)";
-      debug = lib.mkOption {
-        type = lib.types.submodule {
-          options = {
-            enable = lib.mkOption {
-              type = lib.types.bool;
-              default = false;
-            };
-          };
-        };
-        default = { };
-      };
-    };
-
-    services.authelia.instances = lib.mkOption {
-      type = lib.types.attrsOf (
-        lib.types.submodule {
-          config.settings.telemetry.metrics.enabled = lib.mkIf cfg.enable true;
-        }
-      );
     };
   };
 

@@ -266,66 +266,68 @@ in
       "d ${diskDelugeBindmountDir} 0550 ${config.services.bookorbit.user} ${config.services.bookorbit.group}"
     ];
 
-    services.bookorbit-setup =
-      let
-        requiredUnits = [
+    services = {
+      bookorbit-setup =
+        let
+          requiredUnits = [
+            config.systemd.services.bookorbit.name
+            config.systemd.services.prowlarr.name
+            config.systemd.services.declarr.name
+            config.systemd.services."container@deluge".name
+            "${config.virtualisation.oci-containers.containers.kokoro.serviceName}.service"
+          ];
+        in
+        {
+          enable = config.services.bookorbit.enable;
+
+          wants = requiredUnits;
+          after = requiredUnits;
+          wantedBy = [ "multi-user.target" ];
+
+          script = "${setupPythonScript}";
+
+          serviceConfig = {
+            DynamicUser = true;
+            Type = "oneshot";
+            RemainAfterExit = true;
+
+            LoadCredential = [
+              "bookorbitAdminPassword:${config.sops.secrets."services/bookorbit/users/admin".path}"
+              "bookorbitSetupBootstrapToken:${config.sops.secrets."services/bookorbit/setupBootstrapToken".path}"
+              "bookorbitProwlarrApiKey:${config.sops.secrets."bookorbit+services/prowlarr/apiKey".path}"
+            ];
+          };
+        };
+
+      bookorbit-hindsight-sync = {
+        wants = [ config.systemd.services.hindsight.name ];
+        after = [
           config.systemd.services.bookorbit.name
-          config.systemd.services.prowlarr.name
-          config.systemd.services.declarr.name
-          config.systemd.services."container@deluge".name
-          "${config.virtualisation.oci-containers.containers.kokoro.serviceName}.service"
+          config.systemd.services.hindsight.name
+          config.systemd.services.postgresql.name
         ];
-      in
-      {
-        enable = config.services.bookorbit.enable;
 
-        wants = requiredUnits;
-        after = requiredUnits;
-        wantedBy = [ "multi-user.target" ];
+        script = "${hindsightSyncPythonScript}";
 
-        script = "${setupPythonScript}";
+        startAt = "*:0/15";
 
         serviceConfig = {
-          DynamicUser = true;
           Type = "oneshot";
-          RemainAfterExit = true;
+          User = config.services.bookorbit.user;
+          Group = config.services.bookorbit.group;
 
-          LoadCredential = [
-            "bookorbitAdminPassword:${config.sops.secrets."services/bookorbit/users/admin".path}"
-            "bookorbitSetupBootstrapToken:${config.sops.secrets."services/bookorbit/setupBootstrapToken".path}"
-            "bookorbitProwlarrApiKey:${config.sops.secrets."bookorbit+services/prowlarr/apiKey".path}"
+          StateDirectory = "bookorbit-hindsight-sync";
+
+          NoNewPrivileges = true;
+          PrivateTmp = true;
+          ProtectSystem = "strict";
+          ProtectHome = true;
+          RestrictAddressFamilies = [
+            "AF_UNIX"
+            "AF_INET"
+            "AF_INET6"
           ];
         };
-      };
-
-    services.bookorbit-hindsight-sync = {
-      wants = [ config.systemd.services.hindsight.name ];
-      after = [
-        config.systemd.services.bookorbit.name
-        config.systemd.services.hindsight.name
-        config.systemd.services.postgresql.name
-      ];
-
-      script = "${hindsightSyncPythonScript}";
-
-      startAt = "*:0/15";
-
-      serviceConfig = {
-        Type = "oneshot";
-        User = config.services.bookorbit.user;
-        Group = config.services.bookorbit.group;
-
-        StateDirectory = "bookorbit-hindsight-sync";
-
-        NoNewPrivileges = true;
-        PrivateTmp = true;
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        RestrictAddressFamilies = [
-          "AF_UNIX"
-          "AF_INET"
-          "AF_INET6"
-        ];
       };
     };
   };

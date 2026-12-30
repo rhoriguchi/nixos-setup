@@ -57,30 +57,32 @@ in
     });
   };
 
-  services.resolved = {
-    enable = lib.mkDefault true;
+  services = {
+    resolved = {
+      enable = lib.mkDefault true;
 
-    settings.Resolve.MulticastDNS = false;
-  };
+      settings.Resolve.MulticastDNS = false;
+    };
 
-  services.tailscale = {
-    enable = true;
+    tailscale = {
+      enable = true;
 
-    openFirewall = true;
+      openFirewall = true;
 
-    useRoutingFeatures = "client";
-    disableUpstreamLogging = true;
+      useRoutingFeatures = "client";
+      disableUpstreamLogging = true;
 
-    authKeyFile =
-      config.sops.secrets."tailscale+services/headscale/preAuthKeys/${config.networking.hostName}".path;
+      authKeyFile =
+        config.sops.secrets."tailscale+services/headscale/preAuthKeys/${config.networking.hostName}".path;
 
-    extraSetFlags = commonFlags ++ [
-      "--update-check=false"
-    ];
+      extraSetFlags = commonFlags ++ [
+        "--update-check=false"
+      ];
 
-    extraUpFlags = commonFlags ++ [
-      "--login-server=https://headscale.00a.ch"
-      "--force-reauth"
-    ];
+      extraUpFlags = commonFlags ++ [
+        "--login-server=https://headscale.00a.ch"
+        "--force-reauth"
+      ];
+    };
   };
 }

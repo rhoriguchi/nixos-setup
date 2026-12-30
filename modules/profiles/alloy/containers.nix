@@ -20,15 +20,17 @@ in
   };
 
   config = lib.mkIf (config.services.alloy.enable && (config.containers != { })) {
-    systemd.tmpfiles.rules = [
-      "d /mnt/nixos-containers 0755 root root -"
-    ]
-    ++ map (
-      containerName: "d /mnt/nixos-containers/${containerName}/journal 0755 root root 7d"
-    ) containerNames;
+    systemd = {
+      tmpfiles.rules = [
+        "d /mnt/nixos-containers 0755 root root -"
+      ]
+      ++ map (
+        containerName: "d /mnt/nixos-containers/${containerName}/journal 0755 root root 7d"
+      ) containerNames;
 
-    systemd.services.alloy.serviceConfig = {
-      BindReadOnlyPaths = [ "/mnt/nixos-containers" ];
+      services.alloy.serviceConfig = {
+        BindReadOnlyPaths = [ "/mnt/nixos-containers" ];
+      };
     };
 
     environment.etc = lib.genAttrs' containerNames (

@@ -14,23 +14,25 @@ in
 
   hardware.nvidia-container-toolkit.enable = true;
 
-  systemd.tmpfiles.rules = [
-    "d ${dataDir} 0755 root root"
-    "d ${dataDir}/cache 0755 root root"
-    "d ${dataDir}/models 0755 root root"
-  ];
+  systemd = {
+    tmpfiles.rules = [
+      "d ${dataDir} 0755 root root"
+      "d ${dataDir}/cache 0755 root root"
+      "d ${dataDir}/models 0755 root root"
+    ];
 
-  systemd.services.${config.virtualisation.oci-containers.containers.subgen.serviceName} =
-    let
-      bazarrUnits = [
-        config.systemd.services."container@bazarr-anime".name
-        config.systemd.services."container@bazarr-series-movies".name
-      ];
-    in
-    {
-      wants = bazarrUnits;
-      after = bazarrUnits;
-    };
+    services.${config.virtualisation.oci-containers.containers.subgen.serviceName} =
+      let
+        bazarrUnits = [
+          config.systemd.services."container@bazarr-anime".name
+          config.systemd.services."container@bazarr-series-movies".name
+        ];
+      in
+      {
+        wants = bazarrUnits;
+        after = bazarrUnits;
+      };
+  };
 
   # https://hub.docker.com/r/mccloud/subgen
   virtualisation.oci-containers.containers.subgen = {
