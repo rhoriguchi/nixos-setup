@@ -431,6 +431,18 @@ def epub_sections(path):
         return sections
 
 
+def has_body_text(path):
+    """Judges without the EPUB package and TextExtractor, so a bug in reading them does not pass as a book without text"""
+    length = 0
+    with zipfile.ZipFile(path) as archive:
+        for name in archive.namelist():
+            if name.lower().endswith((".xhtml", ".html", ".htm")):
+                markup = archive.read(name).decode("utf-8", errors="replace")
+                length += len(re.sub(r"(?s)<head\b.*?</head>|<[^>]*>|\s+", "", markup))
+    # Image-only books still hold some text, such as a list of their pages
+    return length >= MIN_BOOK_CHARS * 10
+
+
 def book_tag(book_id):
     return f"book-id:{book_id}"
 
@@ -815,6 +827,9 @@ def index_book(
     pages = previous.get("pages") or {}
 
     if sum(len(text) for _, text in sections) < MIN_BOOK_CHARS:
+        # Raised before anything is deleted, so an indexed book keeps its memories
+        if has_body_text(path):
+            raise ValueError("no text extracted although the EPUB holds some")
         sections = []
         print(
             f"skipped book {book_id}: no readable text (DRM or image-only)",
