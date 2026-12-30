@@ -9,6 +9,11 @@
       flake = false;
     };
 
+    bookorbit = {
+      url = "github:NixOS/nixpkgs/pull/608683/head";
+      flake = false;
+    };
+
     gamedig = {
       url = "github:NixOS/nixpkgs/pull/467867/head";
       flake = false;
@@ -72,6 +77,11 @@
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=603418
           bazecor = preferNewer prev "bazecor" (
             prev.callPackage (import "${inputs.bazecor}/pkgs/by-name/ba/bazecor/package.nix") { }
+          );
+
+          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=608683
+          bookorbit = preferNewer prev "bookorbit" (
+            prev.callPackage (import "${inputs.bookorbit}/pkgs/by-name/bo/bookorbit/package.nix") { }
           );
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=467867

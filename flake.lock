@@ -66,6 +66,23 @@
         "type": "github"
       }
     },
+    "bookorbit": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798495003,
+        "narHash": "sha256-SSu9q5xJbEmZhlTiZgkSJMyDz2cChgPyXeSdJ1UtYmU=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "73187d3cb9f52cec4506ce506fc3cf5200cc7f42",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/608683/head",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "bun2nix": {
       "inputs": {
         "flake-parts": [
@@ -826,6 +843,7 @@
     "local-overlays": {
       "inputs": {
         "bazecor": "bazecor",
+        "bookorbit": "bookorbit",
         "gamedig": "gamedig",
         "headplane": "headplane",
         "netdata": "netdata",
