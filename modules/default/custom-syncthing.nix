@@ -57,7 +57,7 @@ in
             type = lib.types.bool;
             default = false;
           };
-          maxSizeGB = lib.mkOption {
+          maxSizeGiB = lib.mkOption {
             type = lib.types.ints.unsigned;
             default = 0;
           };
@@ -232,7 +232,7 @@ in
             cleanupIntervalS = 60 * 60;
             params = {
               cleanoutDays = "30";
-              maxSize = toString (cfg.trashcan.maxSizeGB * 1000 * 1000 * 1000);
+              maxSize = toString (cfg.trashcan.maxSizeGiB * 1024 * 1024 * 1024);
             };
           };
         });

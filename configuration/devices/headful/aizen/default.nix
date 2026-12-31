@@ -84,7 +84,7 @@
 
       trashcan = {
         enable = true;
-        maxSizeGB = 100;
+        maxSizeGiB = 100;
       };
     };
   };
