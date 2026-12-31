@@ -199,6 +199,23 @@
         "type": "github"
       }
     },
+    "fastmcp": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798579880,
+        "narHash": "sha256-MfNTCslh817IXbWsSQhAcFcHmTw6iPbz8G/ogeiklOU=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "99615a609c5f8f2ab7d5da396296c6a1554223fa",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/609134/head",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "firefox-addons": {
       "inputs": {
         "nixpkgs": [
@@ -844,6 +861,7 @@
       "inputs": {
         "bazecor": "bazecor",
         "bookorbit": "bookorbit",
+        "fastmcp": "fastmcp",
         "gamedig": "gamedig",
         "headplane": "headplane",
         "netdata": "netdata",

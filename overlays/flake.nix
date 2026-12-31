@@ -14,6 +14,11 @@
       flake = false;
     };
 
+    fastmcp = {
+      url = "github:NixOS/nixpkgs/pull/609134/head";
+      flake = false;
+    };
+
     gamedig = {
       url = "github:NixOS/nixpkgs/pull/467867/head";
       flake = false;
@@ -124,18 +129,11 @@
           };
 
           pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
-            (_: pythonPrev: {
-              # TODO remove when fixed in nixpkgs
-              fastmcp =
-                nixpkgs.lib.throwIf (nixpkgs.lib.versionOlder "3.4.7" pythonPrev.fastmcp.version)
-                  "fastmcp ${pythonPrev.fastmcp.version} is newer than 3.4.7; remove this override"
-                  (
-                    pythonPrev.fastmcp.overridePythonAttrs (oldAttrs: {
-                      # Snapshot lacks the fields added by mcp 2.x
-                      disabledTests = oldAttrs.disabledTests ++ [ "test_storage_data_structure" ];
-                    })
-                  );
-
+            (pythonFinal: pythonPrev: {
+              # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=609134
+              fastmcp = preferNewer pythonPrev "fastmcp" (
+                pythonFinal.callPackage (import "${inputs.fastmcp}/pkgs/development/python-modules/fastmcp") { }
+              );
             })
           ];
 
