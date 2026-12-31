@@ -868,11 +868,11 @@
     "netdata": {
       "flake": false,
       "locked": {
-        "lastModified": 1797862319,
-        "narHash": "sha256-/lOpaggvE0j8lgmcvERdKgaNyqRjrGZSyDwYj+mdwBs=",
+        "lastModified": 1798734914,
+        "narHash": "sha256-WrJ5Hv3lq55zXjeXO3IQ+Wlc8xd7HkLprAI7We29pSw=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "30deb024711ca2c28644946d1737b70c01bec0b8",
+        "rev": "a9dc45dbfc03b9b3d65a5d648085160dbc13261a",
         "type": "github"
       },
       "original": {
