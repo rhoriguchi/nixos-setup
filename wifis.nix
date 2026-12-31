@@ -31,6 +31,7 @@ let
     NoWIFI4U.authProtocols = [ "WPA-PSK" ];
     "Streng Guest".authProtocols = [ "WPA-PSK" ];
     TartarosDotHell.authProtocols = [ "WPA-PSK" ];
+    yallo_2864703.authProtocols = [ "WPA-PSK" ];
   };
 
   mkExtraConfig =
