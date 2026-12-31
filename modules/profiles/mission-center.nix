@@ -1,12 +1,6 @@
+{ lib, ... }:
 {
-  lib,
-  pkgs,
-  ...
-}:
-{
-  environment.systemPackages = [
-    pkgs.mission-center
-  ];
+  programs.mission-center.enable = true;
 
   programs.dconf.profiles.user.databases = [
     {

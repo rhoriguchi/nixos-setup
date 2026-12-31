@@ -828,6 +828,7 @@
     },
     "local-module-overrides": {
       "inputs": {
+        "nixos/mission-center": "nixos/mission-center",
         "nixos/ollama-exporter": "nixos/ollama-exporter"
       },
       "locked": {
@@ -1068,6 +1069,23 @@
       "original": {
         "owner": "nvmd",
         "repo": "nixos-raspberrypi",
+        "type": "github"
+      }
+    },
+    "nixos/mission-center": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798683030,
+        "narHash": "sha256-j7Watp6hrWPDdPZIH//4QxYrJuQbPLSDUIo3Abpar7k=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "38b3b27113885b58327a3dbe347befb0ee831121",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "pull/609683/head",
+        "repo": "nixpkgs",
         "type": "github"
       }
     },

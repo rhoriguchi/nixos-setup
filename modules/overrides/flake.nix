@@ -6,6 +6,11 @@
     flake = false;
   };
 
+  inputs."nixos/mission-center" = {
+    url = "github:NixOS/nixpkgs/pull/609683/head";
+    flake = false;
+  };
+
   outputs =
     { ... }@inputs:
     let
@@ -23,6 +28,9 @@
         ollama-exporter =
           mkOverride "services/monitoring/prometheus/exporters"
             inputs."nixos/ollama-exporter";
+
+        # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=609683
+        mission-center = mkOverride "programs/mission-center" inputs."nixos/mission-center";
       };
     };
 }
