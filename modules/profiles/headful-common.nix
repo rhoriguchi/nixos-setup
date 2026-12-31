@@ -5,7 +5,6 @@
   environment.systemPackages = [
     pkgs.baobab
     pkgs.discord
-    pkgs.firefox
     pkgs.ghostty
     pkgs.glow
     pkgs.gnome-calculator
@@ -21,5 +20,8 @@
     pkgs.wpa_supplicant_gui
   ];
 
-  programs.vlc.enable = true;
+  programs = {
+    firefox.enable = true;
+    vlc.enable = true;
+  };
 }
