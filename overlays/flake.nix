@@ -24,11 +24,6 @@
       flake = false;
     };
 
-    headplane = {
-      url = "github:NixOS/nixpkgs/pull/607863/head";
-      flake = false;
-    };
-
     netdata = {
       url = "github:NixOS/nixpkgs/pull/590575/head";
       flake = false;
@@ -36,16 +31,6 @@
 
     ollama-exporter = {
       url = "github:NixOS/nixpkgs/pull/595163/head";
-      flake = false;
-    };
-
-    prometheus-borgmatic-exporter = {
-      url = "github:NixOS/nixpkgs/pull/608222/head";
-      flake = false;
-    };
-
-    radarr = {
-      url = "github:NixOS/nixpkgs/pull/606659/head";
       flake = false;
     };
 
@@ -92,11 +77,6 @@
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=467867
           gamedig = preferNewer prev "gamedig" (
             prev.callPackage (import "${inputs.gamedig}/pkgs/by-name/ga/gamedig/package.nix") { }
-          );
-
-          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=607863
-          headplane = preferNewer prev "headplane" (
-            prev.callPackage (import "${inputs.headplane}/pkgs/by-name/he/headplane/package.nix") { }
           );
 
           # TODO remove when upstream supports SQLAlchemy 2.1, it makes psycopg the
@@ -170,22 +150,10 @@
             '';
           });
 
-          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=608222
-          prometheus-borgmatic-exporter = preferNewer prev "prometheus-borgmatic-exporter" (
-            prev.callPackage
-              (import "${inputs.prometheus-borgmatic-exporter}/pkgs/by-name/pr/prometheus-borgmatic-exporter/package.nix")
-              { }
-          );
-
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=595163
           ollama-exporter = preferNewer prev "ollama-exporter" (
             prev.callPackage (import "${inputs.ollama-exporter}/pkgs/by-name/ol/ollama-exporter/package.nix")
               { }
-          );
-
-          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=606659
-          radarr = preferNewer prev "radarr" (
-            prev.callPackage (import "${inputs.radarr}/pkgs/by-name/ra/radarr/package.nix") { }
           );
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=591404
