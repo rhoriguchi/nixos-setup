@@ -14,11 +14,6 @@
       flake = false;
     };
 
-    fastmcp = {
-      url = "github:NixOS/nixpkgs/pull/609134/head";
-      flake = false;
-    };
-
     gamedig = {
       url = "github:NixOS/nixpkgs/pull/467867/head";
       flake = false;
@@ -63,7 +58,7 @@
     in
     {
       overlays.default = nixpkgs.lib.composeManyExtensions [
-        (final: prev: {
+        (_: prev: {
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=603418
           bazecor = preferNewer prev "bazecor" (
             prev.callPackage (import "${inputs.bazecor}/pkgs/by-name/ba/bazecor/package.nix") { }
@@ -78,44 +73,6 @@
           gamedig = preferNewer prev "gamedig" (
             prev.callPackage (import "${inputs.gamedig}/pkgs/by-name/ga/gamedig/package.nix") { }
           );
-
-          # TODO remove when upstream supports SQLAlchemy 2.1, it makes psycopg the
-          # default driver of postgresql:// URLs
-          llm-agents = prev.llm-agents // {
-            hindsight =
-              let
-                python = final.python3.override {
-                  self = python;
-                  packageOverrides = _: pythonPrev: {
-                    sqlalchemy = pythonPrev.sqlalchemy.overridePythonAttrs (oldAttrs: {
-                      version = "2.0.54";
-                      src = oldAttrs.src.override {
-                        tag = "rel_2_0_54";
-                        hash = "sha256-sAVr3h7c+S30p4SVTmz/cWCKqMlDG+H33vPHIMMlEns=";
-                      };
-                      disabledTestPaths = oldAttrs.disabledTestPaths ++ [ "test/ext/mypy" ];
-                    });
-                    # Only rebuilt because of the sqlalchemy override, its tests are flaky
-                    moto = pythonPrev.moto.overridePythonAttrs { doCheck = false; };
-                    # The override only reaches its test dependencies, use the cached build
-                    inherit (prev.python3Packages) sentence-transformers;
-                  };
-                };
-              in
-              (prev.llm-agents.hindsight.override { python3 = python; }).overridePythonAttrs {
-                # The Python project is named hindsight-api-slim
-                dontCheckPythonMetadata = true;
-              };
-          };
-
-          pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
-            (pythonFinal: pythonPrev: {
-              # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=609134
-              fastmcp = preferNewer pythonPrev "fastmcp" (
-                pythonFinal.callPackage (import "${inputs.fastmcp}/pkgs/development/python-modules/fastmcp") { }
-              );
-            })
-          ];
 
           # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=590575
           netdata = preferNewer prev "netdata" (
@@ -142,6 +99,20 @@
                   prev.cmake;
             }
           );
+
+          # TODO remove when merged https://nixpkgs-tracker.ocfox.me/?pr=585167
+          open-webui =
+            if
+              nixpkgs.lib.versionAtLeast prev.python3Packages.opentelemetry-instrumentation-httpx.version "0.65b0"
+            then
+              throw "opentelemetry-instrumentation-httpx in nixpkgs has HTTPX2ClientInstrumentor; remove the open-webui override"
+            else
+              prev.open-webui.overrideAttrs (oldAttrs: {
+                postPatch = oldAttrs.postPatch + ''
+                  substituteInPlace backend/open_webui/utils/telemetry/instrumentors.py \
+                    --replace-fail 'HTTPX2ClientInstrumentor,' 'HTTPXClientInstrumentor as HTTPX2ClientInstrumentor,'
+                '';
+              });
 
           # TODO remove when fixed in nixpkgs
           prometheus-deluge-exporter = prev.prometheus-deluge-exporter.overridePythonAttrs (oldAttrs: {

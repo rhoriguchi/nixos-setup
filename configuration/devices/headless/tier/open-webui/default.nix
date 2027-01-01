@@ -544,6 +544,7 @@ in
     };
 
     open-webui-hindsight-sync = {
+      wants = [ config.systemd.services.hindsight.name ];
       after = [ config.systemd.services.hindsight.name ];
 
       script = "${hindsightSyncScript}";

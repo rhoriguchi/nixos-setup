@@ -141,6 +141,14 @@ in
         }
         // cfg.environment;
 
+        # The API listens long after the process starts, units ordered after it need it
+        postStart = ''
+          until ${lib.getExe pkgs.curl} --silent --fail --output /dev/null http://127.0.0.1:${toString cfg.port}/health; do
+            kill -0 "$MAINPID"
+            sleep 1
+          done
+        '';
+
         serviceConfig = lib.mkMerge [
           hardening
 
@@ -149,6 +157,9 @@ in
             StateDirectory = "hindsight";
             CacheDirectory = "hindsight";
             WorkingDirectory = "/var/lib/hindsight";
+
+            # Migrations and model downloads can outlast the default 90s
+            TimeoutStartSec = 60 * 10;
           }
         ];
       };
